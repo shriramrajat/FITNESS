@@ -21,6 +21,7 @@ from app.routers import health_summary as health_summary_router
 from app.routers import weight as weight_router
 from app.routers import body_measurements as body_measurements_router
 from app.routers import progress as progress_router
+from app.routers import today as today_router
 
 
 def create_app() -> FastAPI:
@@ -131,6 +132,13 @@ def create_app() -> FastAPI:
         progress_router.router,
         prefix="/api/progress",
         tags=["Progress Analytics"],
+    )
+
+    # Phase 7: Today Dashboard + Daily Check-in
+    app.include_router(
+        today_router.router,
+        prefix="/api/today",
+        tags=["Today Dashboard"],
     )
 
     return app
