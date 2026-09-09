@@ -14,6 +14,10 @@ from app.routers import workout_set as workout_set_router
 from app.routers import workout_history as workout_history_router
 from app.routers import personal_record as personal_record_router
 from app.routers import nutrition as nutrition_router
+from app.routers import recovery as recovery_router
+from app.routers import water as water_router
+from app.routers import activity as activity_router
+from app.routers import health_summary as health_summary_router
 
 
 def create_app() -> FastAPI:
@@ -85,6 +89,28 @@ def create_app() -> FastAPI:
         nutrition_router.router,
         prefix="/api",
         tags=["Nutrition"],
+    )
+
+    # Phase 5: Recovery, Water, Activity
+    app.include_router(
+        recovery_router.router,
+        prefix="/api/recovery",
+        tags=["Recovery"],
+    )
+    app.include_router(
+        water_router.router,
+        prefix="/api/water",
+        tags=["Water"],
+    )
+    app.include_router(
+        activity_router.router,
+        prefix="/api/activity",
+        tags=["Activity"],
+    )
+    app.include_router(
+        health_summary_router.router,
+        prefix="/api/health",
+        tags=["Health Summary"],
     )
 
     return app
