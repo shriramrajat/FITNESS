@@ -95,7 +95,11 @@ class WorkoutSessionResponse(WorkoutSessionBase):
 class WorkoutSetBase(BaseModel):
     exercise_id: int
     set_number: int = Field(..., gt=0)
-    weight_kg: Optional[Decimal] = Field(None, ge=0)  # ge=0 but >0 enforced in DB/API
+    weight_kg: Optional[Decimal] = Field(
+        None,
+        gt=0,
+        description="Added load in kg. Must be > 0 if provided. Use null for no added load.",
+    )
     reps: Optional[int] = Field(None, gt=0)
     duration_seconds: Optional[int] = Field(None, gt=0)
     rpe: Optional[Decimal] = Field(None, ge=1.0, le=10.0)
@@ -107,7 +111,11 @@ class WorkoutSetCreate(WorkoutSetBase):
 
 class WorkoutSetUpdate(BaseModel):
     set_number: Optional[int] = Field(None, gt=0)
-    weight_kg: Optional[Decimal] = Field(None, ge=0)
+    weight_kg: Optional[Decimal] = Field(
+        None,
+        gt=0,
+        description="Added load in kg. Must be > 0 if provided. Use null for no added load.",
+    )
     reps: Optional[int] = Field(None, gt=0)
     duration_seconds: Optional[int] = Field(None, gt=0)
     rpe: Optional[Decimal] = Field(None, ge=1.0, le=10.0)
