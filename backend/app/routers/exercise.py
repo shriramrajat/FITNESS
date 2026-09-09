@@ -1,0 +1,113 @@
+"""
+Exercise Library router — GET /api/exercise-categories and GET /api/exercises.
+"""
+from typing import List, Optional
+
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy import select
+from sqlalchemy.orm import Session, joinedload
+
+from app.database import get_db
+from app.models.workout import Exercise, ExerciseCategory
+from app.schemas.exercise import ExerciseCategoryResponse, ExerciseResponse, ExerciseTypeEnum
+
+router = APIRouter()
+
+# ── GET /api/exercise-categories ───────────────────────────────────────────────
+
+@router.get(
+    "/exercise-categories",
+    response_model=List[ExerciseCategoryResponse],
+    summary="Get exercise categories",
+    description="Returns all exercise categories ordered by name.",
+)
+def get_exercise_categories(db: Session = Depends(get_db)) -> List[ExerciseCategory]:
+    # Order deterministically by name
+    stmt = select(ExerciseCategory).order_by(ExerciseCategory.name)
+    categories = db.execute(stmt).scalars().all()
+    return list(categories)
+
+
+# ── GET /api/exercises ─────────────────────────────────────────────────────────
+
+@router.get(
+    "/exercises",
+    response_model=List[ExerciseResponse],
+    summary="Get exercises",
+    description="Returns all non-archived exercises, optionally filtered and searched. Ordered by name.",
+)
+def get_exercises(
+    category_id: Optional[int] = Query(None, description="Filter by category ID"),
+    exercise_type: Optional[ExerciseTypeEnum] = Query(None, description="Filter by exercise type"),
+    search: Optional[str] = Query(None, description="Search by exercise name (case-insensitive)"),
+    db: Session = Depends(get_db),
+):
+    # Only return non-archived
+    stmt = select(Exercise).where(Exercise.is_archived == False).options(joinedload(Exercise.category))
+
+    # Apply filters
+    if category_id is not None:
+        stmt = stmt.where(Exercise.category_id == category_id)
+    if exercise_type is not None:
+        stmt = stmt.where(Exercise.exercise_type == exercise_type.value)
+    if search:
+        # Case-insensitive partial search
+        stmt = stmt.where(Exercise.name.ilike(f"%{search}%"))
+
+    # Order deterministically by name
+    stmt = stmt.order_by(Exercise.name)
+    
+    exercises = db.execute(stmt).scalars().all()
+    
+    # Map to schema manually to inject category_name efficiently without modifying the SQLAlchemy model
+    results = []
+    for ex in exercises:
+        ex_dict = {
+            "id": ex.id,
+            "category_id": ex.category_id,
+            "name": ex.name,
+            "exercise_type": ex.exercise_type,
+            "is_unilateral": ex.is_unilateral,
+            "default_rest_seconds": ex.default_rest_seconds,
+            "instructions": ex.instructions,
+            "category_name": ex.category.name if ex.category else None
+        }
+        results.append(ExerciseResponse(**ex_dict))
+    
+    return results
+
+
+# ── GET /api/exercises/{exercise_id} ───────────────────────────────────────────
+
+@router.get(
+    "/exercises/{exercise_id}",
+    response_model=ExerciseResponse,
+    summary="Get single exercise",
+    description="Returns a specific exercise by ID, if it exists and is not archived.",
+)
+def get_exercise(exercise_id: int, db: Session = Depends(get_db)):
+    stmt = select(Exercise).where(
+        Exercise.id == exercise_id,
+        Exercise.is_archived == False
+    ).options(joinedload(Exercise.category))
+    
+    ex = db.execute(stmt).scalar_one_or_none()
+    
+    if ex is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Exercise not found or is archived.",
+        )
+        
+    ex_dict = {
+        "id": ex.id,
+        "category_id": ex.category_id,
+        "name": ex.name,
+        "exercise_type": ex.exercise_type,
+        "is_unilateral": ex.is_unilateral,
+        "default_rest_seconds": ex.default_rest_seconds,
+        "instructions": ex.instructions,
+        "category_name": ex.category.name if ex.category else None
+    }
+    
+    return ExerciseResponse(**ex_dict)
