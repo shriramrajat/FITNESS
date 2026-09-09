@@ -19,8 +19,8 @@ export default function SettingsPage() {
     try {
       const data = await profileApi.getProfile()
       setProfile(data)
-    } catch {
-      setError("Failed to load profile. Ensure the backend is running and the database is migrated.")
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Failed to load profile. Ensure the backend is running.")
     } finally {
       setLoading(false)
     }
@@ -40,6 +40,7 @@ export default function SettingsPage() {
       [name]: type === 'number' ? Number(value) : value
     })
     setSuccess(false)
+    setError(null)
   }
 
   const handleSave = async (e: React.FormEvent) => {
@@ -51,7 +52,21 @@ export default function SettingsPage() {
     setSuccess(false)
 
     try {
-      const updated = await profileApi.updateProfile(profile)
+      const updated = await profileApi.updateProfile({
+        name: profile.name,
+        date_of_birth: profile.date_of_birth,
+        sex: profile.sex,
+        height_cm: Number(profile.height_cm),
+        target_weight_kg: Number(profile.target_weight_kg),
+        activity_level: profile.activity_level,
+        primary_goal: profile.primary_goal,
+        training_days_per_week: Number(profile.training_days_per_week),
+        workout_preference: profile.workout_preference,
+        daily_calorie_target: Number(profile.daily_calorie_target),
+        daily_protein_target_g: Number(profile.daily_protein_target_g),
+        daily_water_target_ml: Number(profile.daily_water_target_ml),
+        display_unit: profile.display_unit,
+      })
       setProfile(updated)
       setSuccess(true)
       setTimeout(() => setSuccess(false), 3000)
@@ -92,8 +107,9 @@ export default function SettingsPage() {
           <CardContent className="space-y-6">
 
             {error && (
-              <div className="p-3 bg-red-900/30 border border-red-800 text-red-200 text-sm rounded-md">
-                {error}
+              <div className="p-3 bg-red-900/30 border border-red-800 text-red-200 text-sm rounded-md flex justify-between items-center">
+                <span>{error}</span>
+                <button type="button" onClick={() => setError(null)} className="text-xs text-neutral-400 hover:text-white">Dismiss</button>
               </div>
             )}
 
@@ -110,7 +126,21 @@ export default function SettingsPage() {
               </div>
               <div className="space-y-2">
                 <label className="text-sm font-medium text-neutral-400">Date of Birth</label>
-                <Input type="date" name="dob" value={profile?.dob || ""} onChange={handleChange} required />
+                <Input type="date" name="date_of_birth" value={profile?.date_of_birth || ""} onChange={handleChange} required />
+              </div>
+
+              <div className="space-y-2">
+                <label className="text-sm font-medium text-neutral-400">Sex</label>
+                <select
+                  name="sex"
+                  className="w-full bg-neutral-900 border border-neutral-700 rounded-md p-2 text-white text-sm"
+                  value={profile?.sex || "male"}
+                  onChange={handleChange}
+                >
+                  <option value="male">Male</option>
+                  <option value="female">Female</option>
+                  <option value="other">Other</option>
+                </select>
               </div>
 
               <div className="space-y-2">
@@ -120,6 +150,37 @@ export default function SettingsPage() {
               <div className="space-y-2">
                 <label className="text-sm font-medium text-neutral-400">Target Weight (kg)</label>
                 <Input type="number" step="0.1" name="target_weight_kg" value={profile?.target_weight_kg || ""} onChange={handleChange} required />
+              </div>
+
+              <div className="space-y-2">
+                <label className="text-sm font-medium text-neutral-400">Activity Level</label>
+                <select
+                  name="activity_level"
+                  className="w-full bg-neutral-900 border border-neutral-700 rounded-md p-2 text-white text-sm"
+                  value={profile?.activity_level || "moderately_active"}
+                  onChange={handleChange}
+                >
+                  <option value="sedentary">Sedentary</option>
+                  <option value="lightly_active">Lightly Active</option>
+                  <option value="moderately_active">Moderately Active</option>
+                  <option value="very_active">Very Active</option>
+                  <option value="extra_active">Extra Active</option>
+                </select>
+              </div>
+
+              <div className="space-y-2">
+                <label className="text-sm font-medium text-neutral-400">Primary Goal</label>
+                <select
+                  name="primary_goal"
+                  className="w-full bg-neutral-900 border border-neutral-700 rounded-md p-2 text-white text-sm"
+                  value={profile?.primary_goal || "fat_loss"}
+                  onChange={handleChange}
+                >
+                  <option value="fat_loss">Fat Loss</option>
+                  <option value="muscle_gain">Muscle Gain</option>
+                  <option value="body_recomposition">Body Recomposition</option>
+                  <option value="maintenance">Maintenance</option>
+                </select>
               </div>
 
               <div className="space-y-2">
@@ -139,6 +200,33 @@ export default function SettingsPage() {
                 <label className="text-sm font-medium text-neutral-400">Training Days/Week</label>
                 <Input type="number" name="training_days_per_week" value={profile?.training_days_per_week || ""} onChange={handleChange} required />
               </div>
+
+              <div className="space-y-2">
+                <label className="text-sm font-medium text-neutral-400">Workout Preference</label>
+                <select
+                  name="workout_preference"
+                  className="w-full bg-neutral-900 border border-neutral-700 rounded-md p-2 text-white text-sm"
+                  value={profile?.workout_preference || "mixed"}
+                  onChange={handleChange}
+                >
+                  <option value="bodyweight">Bodyweight</option>
+                  <option value="weights">Weights</option>
+                  <option value="mixed">Mixed</option>
+                </select>
+              </div>
+
+              <div className="space-y-2">
+                <label className="text-sm font-medium text-neutral-400">Display Unit</label>
+                <select
+                  name="display_unit"
+                  className="w-full bg-neutral-900 border border-neutral-700 rounded-md p-2 text-white text-sm"
+                  value={profile?.display_unit || "metric"}
+                  onChange={handleChange}
+                >
+                  <option value="metric">Metric (kg, cm)</option>
+                  <option value="imperial">Imperial (lbs, in)</option>
+                </select>
+              </div>
             </div>
 
             <div className="pt-4 border-t border-neutral-800 flex justify-end">
@@ -152,3 +240,4 @@ export default function SettingsPage() {
     </div>
   )
 }
+

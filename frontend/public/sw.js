@@ -1,5 +1,28 @@
-const CACHE_NAME = 'fitness-os-v1';
-const API_URL = 'http://localhost:8000';
+const CACHE_NAME = 'fitness-os-v2';
+let configuredApiUrl = null;
+
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SET_API_URL') {
+    configuredApiUrl = event.data.apiUrl;
+  }
+});
+
+function isApiRequest(url) {
+  if (configuredApiUrl) {
+    try {
+      const apiOrigin = new URL(configuredApiUrl).origin;
+      if (url.origin === apiOrigin) return true;
+    } catch {
+      // invalid URL string fallback
+    }
+  }
+  // Heuristic fallbacks for local and standard API paths
+  return (
+    url.port === '8000' ||
+    url.pathname.startsWith('/api') ||
+    url.pathname.includes('/v1/')
+  );
+}
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -12,7 +35,7 @@ self.addEventListener('install', (event) => {
         '/recovery',
         '/settings',
       ]).catch(() => {
-        // Failing to cache route shells is acceptable in dev
+        // Failing to cache route shells during install is acceptable
       });
     })
   );
@@ -36,32 +59,58 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
 
   // API mutations are NEVER cached
-  if (url.origin === API_URL && ['POST', 'PUT', 'PATCH', 'DELETE'].includes(event.request.method)) {
-    return; // Pass through to network natively
+  if (isApiRequest(url) && ['POST', 'PUT', 'PATCH', 'DELETE'].includes(event.request.method)) {
+    return; // Pass through natively to network
   }
 
-  // API GET requests use Network-First strategy
-  if (url.origin === API_URL && event.request.method === 'GET') {
+  // API GET requests: Network-First, fallback to Cache
+  if (isApiRequest(url) && event.request.method === 'GET') {
     event.respondWith(
-      fetch(event.request).then((response) => {
-        const responseClone = response.clone();
-        caches.open(CACHE_NAME).then((cache) => {
-          cache.put(event.request, responseClone);
-        });
-        return response;
-      }).catch(async () => {
-        const cachedResponse = await caches.match(event.request);
-        if (cachedResponse) return cachedResponse;
-        return new Response(JSON.stringify({ error: "Offline" }), {
-          status: 503,
-          headers: { 'Content-Type': 'application/json' }
-        });
-      })
+      fetch(event.request)
+        .then((response) => {
+          if (response && response.status === 200) {
+            const responseClone = response.clone();
+            caches.open(CACHE_NAME).then((cache) => {
+              cache.put(event.request, responseClone);
+            });
+          }
+          return response;
+        })
+        .catch(async () => {
+          const cachedResponse = await caches.match(event.request);
+          if (cachedResponse) return cachedResponse;
+          return new Response(JSON.stringify({ error: "Offline" }), {
+            status: 503,
+            headers: { 'Content-Type': 'application/json' }
+          });
+        })
     );
     return;
   }
 
-  // Static assets use Cache-First strategy
+  // HTML page navigations: Network-First (to prevent stale UI), fallback to Cache
+  if (event.request.mode === 'navigate') {
+    event.respondWith(
+      fetch(event.request)
+        .then((response) => {
+          if (response && response.status === 200) {
+            const responseClone = response.clone();
+            caches.open(CACHE_NAME).then((cache) => {
+              cache.put(event.request, responseClone);
+            });
+          }
+          return response;
+        })
+        .catch(async () => {
+          const cachedResponse = await caches.match(event.request);
+          if (cachedResponse) return cachedResponse;
+          return caches.match('/today');
+        })
+    );
+    return;
+  }
+
+  // Static assets (JS, CSS, images): Cache-First
   event.respondWith(
     caches.match(event.request).then((cachedResponse) => {
       if (cachedResponse) {
@@ -76,9 +125,8 @@ self.addEventListener('fetch', (event) => {
           cache.put(event.request, responseClone);
         });
         return response;
-      }).catch(() => {
-        // Offline fallback
       });
     })
   );
 });
+

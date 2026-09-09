@@ -23,6 +23,8 @@ export default function NutritionPage() {
   const [quantity, setQuantity] = React.useState<number | "">("")
   const [mealType, setMealType] = React.useState("lunch")
 
+  const [error, setError] = React.useState<string | null>(null)
+
   const loadData = React.useCallback(async () => {
     try {
       const [sum, f] = await Promise.all([
@@ -31,8 +33,9 @@ export default function NutritionPage() {
       ])
       setSummary(sum)
       setFoods(f)
-    } catch (err) {
-      console.error(err)
+      setError(null)
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Failed to load nutrition data.")
     } finally {
       setLoading(false)
     }
@@ -46,6 +49,7 @@ export default function NutritionPage() {
   const logMeal = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!selectedFood || quantity === "") return
+    setError(null)
 
     try {
       const meal = await nutritionApi.createMeal({ date, meal_type: mealType })
@@ -55,8 +59,8 @@ export default function NutritionPage() {
       setQuantity("")
       setIsMealModalOpen(false)
       loadData()
-    } catch (err) {
-      console.error(err)
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Failed to log meal item.")
     }
   }
 
@@ -77,6 +81,13 @@ export default function NutritionPage() {
           <Plus className="h-4 w-4 mr-2" /> Log Meal
         </Button>
       </div>
+
+      {error && (
+        <div className="p-3 bg-red-900/30 border border-red-800 text-red-200 text-sm rounded-md flex justify-between items-center">
+          <span>{error}</span>
+          <button onClick={() => setError(null)} className="text-xs text-neutral-400 hover:text-white">Dismiss</button>
+        </div>
+      )}
 
       <Card>
         <CardContent className="p-6">

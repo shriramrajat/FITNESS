@@ -2,8 +2,10 @@
 // PROFILE TYPES
 // ==========================================
 export interface Profile {
+  id?: number;
   name: string;
-  dob: string;
+  date_of_birth: string;
+  age?: number;
   height_cm: number;
   sex: string;
   activity_level: string;
@@ -15,6 +17,8 @@ export interface Profile {
   training_days_per_week: number;
   workout_preference: string;
   display_unit: string;
+  created_at?: string;
+  updated_at?: string;
 }
 
 // ==========================================

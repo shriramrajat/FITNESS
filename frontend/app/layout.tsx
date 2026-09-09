@@ -44,9 +44,15 @@ export default function RootLayout({
               if ('serviceWorker' in navigator) {
                 window.addEventListener('load', function() {
                   navigator.serviceWorker.register('/sw.js').then(function(registration) {
-                    console.log('SW registered: ', registration.scope);
-                  }, function(err) {
-                    console.log('SW registration failed: ', err);
+                    var apiUrl = "${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}";
+                    var notifySw = function() {
+                      var sw = registration.active || navigator.serviceWorker.controller;
+                      if (sw) {
+                        sw.postMessage({ type: 'SET_API_URL', apiUrl: apiUrl });
+                      }
+                    };
+                    notifySw();
+                    registration.onupdatefound = notifySw;
                   });
                 });
               }
