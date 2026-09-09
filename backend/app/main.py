@@ -13,6 +13,7 @@ from app.routers import workout_session as workout_session_router
 from app.routers import workout_set as workout_set_router
 from app.routers import workout_history as workout_history_router
 from app.routers import personal_record as personal_record_router
+from app.routers import nutrition as nutrition_router
 
 
 def create_app() -> FastAPI:
@@ -79,7 +80,12 @@ def create_app() -> FastAPI:
         tags=["Personal Records"],
     )
 
-    # Phase 4+: additional routers registered here.
+    # Phase 4: Nutrition Domain APIs
+    app.include_router(
+        nutrition_router.router,
+        prefix="/api",
+        tags=["Nutrition"],
+    )
 
     return app
 
