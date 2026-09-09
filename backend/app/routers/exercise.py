@@ -58,23 +58,7 @@ def get_exercises(
     stmt = stmt.order_by(Exercise.name)
     
     exercises = db.execute(stmt).scalars().all()
-    
-    # Map to schema manually to inject category_name efficiently without modifying the SQLAlchemy model
-    results = []
-    for ex in exercises:
-        ex_dict = {
-            "id": ex.id,
-            "category_id": ex.category_id,
-            "name": ex.name,
-            "exercise_type": ex.exercise_type,
-            "is_unilateral": ex.is_unilateral,
-            "default_rest_seconds": ex.default_rest_seconds,
-            "instructions": ex.instructions,
-            "category_name": ex.category.name if ex.category else None
-        }
-        results.append(ExerciseResponse(**ex_dict))
-    
-    return results
+    return [ExerciseResponse.from_orm_with_category(ex) for ex in exercises]
 
 
 # ── GET /api/exercises/{exercise_id} ───────────────────────────────────────────
@@ -99,15 +83,4 @@ def get_exercise(exercise_id: int, db: Session = Depends(get_db)):
             detail="Exercise not found or is archived.",
         )
         
-    ex_dict = {
-        "id": ex.id,
-        "category_id": ex.category_id,
-        "name": ex.name,
-        "exercise_type": ex.exercise_type,
-        "is_unilateral": ex.is_unilateral,
-        "default_rest_seconds": ex.default_rest_seconds,
-        "instructions": ex.instructions,
-        "category_name": ex.category.name if ex.category else None
-    }
-    
-    return ExerciseResponse(**ex_dict)
+    return ExerciseResponse.from_orm_with_category(ex)

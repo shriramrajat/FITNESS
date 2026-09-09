@@ -91,16 +91,16 @@ def delete_workout_session(session_id: int, db: Session = Depends(get_db)):
     session = db.get(WorkoutSession, session_id)
     if not session:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Workout session not found")
-        
-    # Find all exercises from this session before deleting, so we can rebuild their PRs
-    # The session delete cascades to sets, so we must find them now
+
+    # Collect affected exercise IDs BEFORE cascaded deletion
     affected_exercise_ids = {s.exercise_id for s in session.sets}
-    
+
     db.delete(session)
-    db.commit()
-    
-    # Rebuild PRs for all affected exercises
+    db.flush()  # cascade deletes sets, but don't commit yet
+
+    # Rebuild PRs for all affected exercises in the same transaction
     from app.services.pr_service import rebuild_prs_for_exercise
     for ex_id in affected_exercise_ids:
         rebuild_prs_for_exercise(db, ex_id)
-    db.commit()
+
+    db.commit()  # single atomic commit: session gone + PRs updated

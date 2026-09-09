@@ -11,6 +11,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app.database import get_db
 from app.models.workout import Exercise, WorkoutPlan, WorkoutPlanExercise
+from app.schemas.exercise import ExerciseResponse
 from app.schemas.workout import (
     WorkoutPlanCreate,
     WorkoutPlanResponse,
@@ -97,7 +98,7 @@ def get_plan_exercises(plan_id: int, db: Session = Depends(get_db)):
     plan = db.get(WorkoutPlan, plan_id)
     if not plan:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Workout plan not found")
-        
+
     stmt = (
         select(WorkoutPlanExercise)
         .where(WorkoutPlanExercise.plan_id == plan_id)
@@ -105,12 +106,26 @@ def get_plan_exercises(plan_id: int, db: Session = Depends(get_db)):
         .order_by(WorkoutPlanExercise.position)
     )
     results = db.execute(stmt).scalars().all()
-    
-    # Manually map category_name for ExerciseResponse
+
+    # Build clean DTOs — do NOT mutate ORM objects with response-only attributes
+    responses = []
     for pe in results:
-        if pe.exercise:
-            pe.exercise.category_name = pe.exercise.category.name if pe.exercise.category else None
-    return results
+        ex_resp = ExerciseResponse.from_orm_with_category(pe.exercise) if pe.exercise else None
+        responses.append(
+            WorkoutPlanExerciseResponse(
+                id=pe.id,
+                plan_id=pe.plan_id,
+                exercise_id=pe.exercise_id,
+                position=pe.position,
+                target_sets=pe.target_sets,
+                target_reps=pe.target_reps,
+                target_weight_kg=pe.target_weight_kg,
+                target_rest_seconds=pe.target_rest_seconds,
+                notes=pe.notes,
+                exercise=ex_resp,
+            )
+        )
+    return responses
 
 
 @router.put("/{plan_id}/exercises/{plan_exercise_id}", response_model=WorkoutPlanExerciseResponse)
