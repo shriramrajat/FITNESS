@@ -18,6 +18,9 @@ from app.routers import recovery as recovery_router
 from app.routers import water as water_router
 from app.routers import activity as activity_router
 from app.routers import health_summary as health_summary_router
+from app.routers import weight as weight_router
+from app.routers import body_measurements as body_measurements_router
+from app.routers import progress as progress_router
 
 
 def create_app() -> FastAPI:
@@ -111,6 +114,23 @@ def create_app() -> FastAPI:
         health_summary_router.router,
         prefix="/api/health",
         tags=["Health Summary"],
+    )
+
+    # Phase 6: Body Tracking + Progress Analytics
+    app.include_router(
+        weight_router.router,
+        prefix="/api/weight",
+        tags=["Weight Tracking"],
+    )
+    app.include_router(
+        body_measurements_router.router,
+        prefix="/api/body-measurements",
+        tags=["Body Measurements"],
+    )
+    app.include_router(
+        progress_router.router,
+        prefix="/api/progress",
+        tags=["Progress Analytics"],
     )
 
     return app
