@@ -42,13 +42,20 @@ export default function TodayPage() {
 
   const isToday = date === getLocalDateString()
 
+  const [waterSubmitting, setWaterSubmitting] = React.useState(false)
+
   // Quick Water Add
   const handleAddWater = async (ml: number) => {
+    if (waterSubmitting) return
+    setWaterSubmitting(true)
+    setError(null)
     try {
       await todayApi.checkIn(date, { water_amount_ml: ml })
-      loadData()
-    } catch (err) {
-      console.error(err)
+      await loadData()
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Failed to log water intake.")
+    } finally {
+      setWaterSubmitting(false)
     }
   }
 
@@ -151,8 +158,8 @@ export default function TodayPage() {
                     <span className="text-sm font-medium">Water</span>
                   </div>
                   <div className="flex gap-2">
-                    <Button variant="secondary" size="sm" className="h-6 px-2 text-xs" onClick={() => handleAddWater(250)}>+250</Button>
-                    <Button variant="secondary" size="sm" className="h-6 px-2 text-xs" onClick={() => handleAddWater(500)}>+500</Button>
+                    <Button variant="secondary" size="sm" disabled={waterSubmitting} className="h-6 px-2 text-xs" onClick={() => handleAddWater(250)}>+250</Button>
+                    <Button variant="secondary" size="sm" disabled={waterSubmitting} className="h-6 px-2 text-xs" onClick={() => handleAddWater(500)}>+500</Button>
                   </div>
                 </div>
                 <div>

@@ -78,33 +78,48 @@ export default function WorkoutPage() {
     return `${mins}m ${secs.toString().padStart(2, '0')}s`
   }
 
+  const [submitting, setSubmitting] = React.useState(false)
+
+  const selectedExercise = exercises.find(e => e.id === selectedExerciseId)
+  const exType = selectedExercise?.exercise_type || "weighted"
+
+  const showWeight = exType === "weighted" || exType === "bodyweight_weighted"
+  const showReps = exType === "weighted" || exType === "bodyweight" || exType === "bodyweight_weighted"
+  const showDuration = exType === "timed" || exType === "cardio"
+  const showRpe = exType !== "cardio"
+
   const startSession = async (planId?: number) => {
     setError(null)
+    setSubmitting(true)
     try {
       const s = await workoutApi.startSession({ date, plan_id: planId })
       setSessions([...sessions, s])
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Failed to start workout session.")
+    } finally {
+      setSubmitting(false)
     }
   }
 
   const finishSession = async () => {
     if (!activeSession) return
     setError(null)
+    setSubmitting(true)
     try {
       const s = await workoutApi.finishSession(activeSession.id, { ended_at: new Date().toISOString() })
       setSessions(sessions.map(x => x.id === s.id ? s : x))
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Failed to finish workout session.")
+    } finally {
+      setSubmitting(false)
     }
   }
 
-  const selectedExercise = exercises.find(e => e.id === selectedExerciseId)
-
   const logSet = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!activeSession || !selectedExerciseId) return
+    if (!activeSession || !selectedExerciseId || submitting) return
     setError(null)
+    setSubmitting(true)
     
     try {
       const setNumber = (activeSession.sets?.filter(s => s.exercise_id === selectedExerciseId).length || 0) + 1
@@ -113,10 +128,10 @@ export default function WorkoutPage() {
         set_number: setNumber,
         is_warmup: isWarmup
       }
-      if (reps !== "" && reps > 0) data.reps = reps
-      if (weight !== "" && weight > 0) data.weight_kg = weight
-      if (rpe !== "" && rpe >= 1 && rpe <= 10) data.rpe = rpe
-      if (durationSec !== "" && durationSec > 0) data.duration_seconds = durationSec
+      if (showReps && reps !== "" && reps > 0) data.reps = reps
+      if (showWeight && weight !== "" && weight > 0) data.weight_kg = weight
+      if (showRpe && rpe !== "" && rpe >= 1 && rpe <= 10) data.rpe = rpe
+      if (showDuration && durationSec !== "" && durationSec > 0) data.duration_seconds = durationSec
       if (notes.trim()) data.notes = notes.trim()
       
       const newSet = await workoutApi.logSet(activeSession.id, data)
@@ -127,12 +142,14 @@ export default function WorkoutPage() {
         return s
       }))
       
-      // Reset form values for next set
+      // Reset input fields for next set
       setReps("")
       setDurationSec("")
       setNotes("")
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Failed to log workout set.")
+    } finally {
+      setSubmitting(false)
     }
   }
 
@@ -170,8 +187,8 @@ export default function WorkoutPage() {
                   <div className="text-lg font-mono font-bold text-white">{formatTimer(elapsedSeconds)}</div>
                 </div>
               </div>
-              <Button onClick={finishSession} className="bg-blue-600 hover:bg-blue-700">
-                Finish Session
+              <Button onClick={finishSession} disabled={submitting} className="bg-blue-600 hover:bg-blue-700">
+                {submitting ? "Finishing..." : "Finish Session"}
               </Button>
             </CardContent>
           </Card>
@@ -207,38 +224,53 @@ export default function WorkoutPage() {
               {selectedExerciseId && (
                 <form onSubmit={logSet} className="space-y-4 border-t border-neutral-800 pt-4">
                   <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                    <div>
-                      <label className="text-xs text-neutral-400 mb-1 block">Weight (kg)</label>
-                      <Input 
-                        type="number" step="0.5" min="0" inputMode="decimal"
-                        placeholder="0.0"
-                        value={weight} onChange={e => setWeight(e.target.value === "" ? "" : Number(e.target.value))} 
-                      />
-                    </div>
-                    <div>
-                      <label className="text-xs text-neutral-400 mb-1 block">Reps</label>
-                      <Input 
-                        type="number" min="1" inputMode="numeric"
-                        placeholder="10"
-                        value={reps} onChange={e => setReps(e.target.value === "" ? "" : Number(e.target.value))} 
-                      />
-                    </div>
-                    <div>
-                      <label className="text-xs text-neutral-400 mb-1 block">RPE (1-10)</label>
-                      <Input 
-                        type="number" step="0.5" min="1" max="10" inputMode="decimal"
-                        placeholder="8.0"
-                        value={rpe} onChange={e => setRpe(e.target.value === "" ? "" : Number(e.target.value))} 
-                      />
-                    </div>
-                    <div>
-                      <label className="text-xs text-neutral-400 mb-1 block">Duration (sec)</label>
-                      <Input 
-                        type="number" min="1" inputMode="numeric"
-                        placeholder="60"
-                        value={durationSec} onChange={e => setDurationSec(e.target.value === "" ? "" : Number(e.target.value))} 
-                      />
-                    </div>
+                    {showWeight && (
+                      <div>
+                        <label className="text-xs text-neutral-400 mb-1 block">
+                          {exType === "bodyweight_weighted" ? "Added Weight (kg)" : "Weight (kg)"}
+                        </label>
+                        <Input 
+                          type="number" step="0.5" min="0" inputMode="decimal"
+                          placeholder="0.0"
+                          value={weight} onChange={e => setWeight(e.target.value === "" ? "" : Number(e.target.value))} 
+                        />
+                      </div>
+                    )}
+
+                    {showReps && (
+                      <div>
+                        <label className="text-xs text-neutral-400 mb-1 block">Reps</label>
+                        <Input 
+                          type="number" min="1" inputMode="numeric"
+                          placeholder="10"
+                          value={reps} onChange={e => setReps(e.target.value === "" ? "" : Number(e.target.value))} 
+                          required
+                        />
+                      </div>
+                    )}
+
+                    {showDuration && (
+                      <div>
+                        <label className="text-xs text-neutral-400 mb-1 block">Duration (sec)</label>
+                        <Input 
+                          type="number" min="1" inputMode="numeric"
+                          placeholder="60"
+                          value={durationSec} onChange={e => setDurationSec(e.target.value === "" ? "" : Number(e.target.value))} 
+                          required
+                        />
+                      </div>
+                    )}
+
+                    {showRpe && (
+                      <div>
+                        <label className="text-xs text-neutral-400 mb-1 block">RPE (1-10)</label>
+                        <Input 
+                          type="number" step="0.5" min="1" max="10" inputMode="decimal"
+                          placeholder="8.0"
+                          value={rpe} onChange={e => setRpe(e.target.value === "" ? "" : Number(e.target.value))} 
+                        />
+                      </div>
+                    )}
                   </div>
 
                   <div className="flex items-center justify-between pt-2">
@@ -264,8 +296,8 @@ export default function WorkoutPage() {
                     </div>
                   </div>
 
-                  <Button type="submit" className="w-full bg-emerald-600 hover:bg-emerald-700">
-                    <Check className="h-4 w-4 mr-2" /> Log Set
+                  <Button type="submit" disabled={submitting} className="w-full bg-emerald-600 hover:bg-emerald-700">
+                    <Check className="h-4 w-4 mr-2" /> {submitting ? "Logging Set..." : "Log Set"}
                   </Button>
                 </form>
               )}
@@ -307,8 +339,8 @@ export default function WorkoutPage() {
         </div>
       ) : (
         <div className="space-y-6">
-          <Button onClick={() => startSession()} size="lg" className="w-full h-16 text-lg bg-emerald-600 hover:bg-emerald-700">
-            <Play className="h-5 w-5 mr-2" /> Start Freestyle Workout
+          <Button onClick={() => startSession()} disabled={submitting} size="lg" className="w-full h-16 text-lg bg-emerald-600 hover:bg-emerald-700">
+            <Play className="h-5 w-5 mr-2" /> {submitting ? "Starting..." : "Start Freestyle Workout"}
           </Button>
 
           {plans.length > 0 && (
