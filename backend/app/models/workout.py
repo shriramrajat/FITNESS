@@ -11,6 +11,7 @@ Tables:
   personal_record
 """
 import datetime
+from decimal import Decimal
 
 from sqlalchemy import (
     BigInteger,
@@ -143,7 +144,7 @@ class WorkoutPlanExercise(Base):
     position: Mapped[int] = mapped_column(SmallInteger, nullable=False)
     target_sets: Mapped[int | None] = mapped_column(SmallInteger, nullable=True)
     target_reps: Mapped[int | None] = mapped_column(SmallInteger, nullable=True)
-    target_weight_kg: Mapped[float | None] = mapped_column(Numeric(6, 2), nullable=True)
+    target_weight_kg: Mapped[Decimal | None] = mapped_column(Numeric(6, 2), nullable=True)
     target_rest_seconds: Mapped[int | None] = mapped_column(SmallInteger, nullable=True)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
 
@@ -231,11 +232,11 @@ class WorkoutSet(Base):
     )
     set_number: Mapped[int] = mapped_column(SmallInteger, nullable=False)
 
-    weight_kg: Mapped[float | None] = mapped_column(Numeric(6, 2), nullable=True)
-    bodyweight_kg: Mapped[float | None] = mapped_column(Numeric(5, 2), nullable=True)
+    weight_kg: Mapped[Decimal | None] = mapped_column(Numeric(6, 2), nullable=True)
+    bodyweight_kg: Mapped[Decimal | None] = mapped_column(Numeric(5, 2), nullable=True)
     reps: Mapped[int | None] = mapped_column(SmallInteger, nullable=True)
     duration_seconds: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    rpe: Mapped[float | None] = mapped_column(Numeric(3, 1), nullable=True)
+    rpe: Mapped[Decimal | None] = mapped_column(Numeric(3, 1), nullable=True)
     # Warmup sets are excluded from ALL PR calculations.
     is_warmup: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -285,7 +286,7 @@ class PersonalRecord(Base):
     #   max_reps             -> count stored as NUMERIC for consistency
     #   max_volume_kg        -> kg (NUMERIC)
     #   max_duration_seconds -> seconds stored as NUMERIC for consistency
-    value: Mapped[float] = mapped_column(Numeric(10, 2), nullable=False)
+    value: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False)
     # SET NULL: PR fact survives even if source set is later deleted.
     set_id: Mapped[int | None] = mapped_column(
         BigInteger, ForeignKey("workout_set.id", ondelete="SET NULL"), nullable=True

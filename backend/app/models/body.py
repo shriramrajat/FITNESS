@@ -6,6 +6,7 @@ Tables:
   body_measurement  — optional circumference / tape measurements
 """
 import datetime
+from decimal import Decimal
 
 from sqlalchemy import CheckConstraint, DateTime, Index, Integer, Numeric, Text, func
 from sqlalchemy.orm import Mapped, mapped_column
@@ -37,7 +38,7 @@ class WeightEntry(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     date: Mapped[datetime.date] = mapped_column(DateTime(timezone=False), nullable=False)
-    weight_kg: Mapped[float] = mapped_column(Numeric(5, 2), nullable=False)
+    weight_kg: Mapped[Decimal] = mapped_column(Numeric(5, 2), nullable=False)
     logged_at: Mapped[datetime.datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
@@ -63,14 +64,14 @@ class BodyMeasurement(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     date: Mapped[datetime.date] = mapped_column(DateTime(timezone=False), nullable=False)
-    waist_cm: Mapped[float | None] = mapped_column(Numeric(5, 1), nullable=True)
-    chest_cm: Mapped[float | None] = mapped_column(Numeric(5, 1), nullable=True)
-    hips_cm: Mapped[float | None] = mapped_column(Numeric(5, 1), nullable=True)
-    left_arm_cm: Mapped[float | None] = mapped_column(Numeric(5, 1), nullable=True)
-    right_arm_cm: Mapped[float | None] = mapped_column(Numeric(5, 1), nullable=True)
-    left_thigh_cm: Mapped[float | None] = mapped_column(Numeric(5, 1), nullable=True)
-    right_thigh_cm: Mapped[float | None] = mapped_column(Numeric(5, 1), nullable=True)
-    neck_cm: Mapped[float | None] = mapped_column(Numeric(5, 1), nullable=True)
+    waist_cm: Mapped[Decimal | None] = mapped_column(Numeric(5, 1), nullable=True)
+    chest_cm: Mapped[Decimal | None] = mapped_column(Numeric(5, 1), nullable=True)
+    hips_cm: Mapped[Decimal | None] = mapped_column(Numeric(5, 1), nullable=True)
+    left_arm_cm: Mapped[Decimal | None] = mapped_column(Numeric(5, 1), nullable=True)
+    right_arm_cm: Mapped[Decimal | None] = mapped_column(Numeric(5, 1), nullable=True)
+    left_thigh_cm: Mapped[Decimal | None] = mapped_column(Numeric(5, 1), nullable=True)
+    right_thigh_cm: Mapped[Decimal | None] = mapped_column(Numeric(5, 1), nullable=True)
+    neck_cm: Mapped[Decimal | None] = mapped_column(Numeric(5, 1), nullable=True)
     logged_at: Mapped[datetime.datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )

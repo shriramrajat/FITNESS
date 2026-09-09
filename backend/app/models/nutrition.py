@@ -9,6 +9,7 @@ Tables:
   quick_meal_item
 """
 import datetime
+from decimal import Decimal
 
 from sqlalchemy import (
     BigInteger,
@@ -53,14 +54,14 @@ class Food(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     name: Mapped[str] = mapped_column(String(150), nullable=False)
     brand: Mapped[str | None] = mapped_column(String(100), nullable=True)
-    serving_size_g: Mapped[float] = mapped_column(Numeric(7, 2), nullable=False)
+    serving_size_g: Mapped[Decimal] = mapped_column(Numeric(7, 2), nullable=False)
     serving_description: Mapped[str | None] = mapped_column(String(50), nullable=True)
     # Per-100g base — multiply by quantity_g / 100 at query time.
-    calories_per_100g: Mapped[float] = mapped_column(Numeric(7, 2), nullable=False)
-    protein_per_100g: Mapped[float] = mapped_column(Numeric(6, 2), nullable=False)
-    carbs_per_100g: Mapped[float] = mapped_column(Numeric(6, 2), nullable=False)
-    fat_per_100g: Mapped[float] = mapped_column(Numeric(6, 2), nullable=False)
-    fiber_per_100g: Mapped[float | None] = mapped_column(Numeric(6, 2), nullable=True)
+    calories_per_100g: Mapped[Decimal] = mapped_column(Numeric(7, 2), nullable=False)
+    protein_per_100g: Mapped[Decimal] = mapped_column(Numeric(6, 2), nullable=False)
+    carbs_per_100g: Mapped[Decimal] = mapped_column(Numeric(6, 2), nullable=False)
+    fat_per_100g: Mapped[Decimal] = mapped_column(Numeric(6, 2), nullable=False)
+    fiber_per_100g: Mapped[Decimal | None] = mapped_column(Numeric(6, 2), nullable=True)
     is_favourite: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     is_archived: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     created_at: Mapped[datetime.datetime] = mapped_column(
@@ -134,14 +135,14 @@ class MealItem(Base):
     food_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("food.id", ondelete="SET NULL"), nullable=True
     )
-    quantity_g: Mapped[float] = mapped_column(Numeric(7, 2), nullable=False)
+    quantity_g: Mapped[Decimal] = mapped_column(Numeric(7, 2), nullable=False)
 
     # ── Macro snapshots (logged at insert time) ───────────────────────────────
-    snapshot_calories: Mapped[float] = mapped_column(Numeric(7, 2), nullable=False)
-    snapshot_protein_g: Mapped[float] = mapped_column(Numeric(6, 2), nullable=False)
-    snapshot_carbs_g: Mapped[float] = mapped_column(Numeric(6, 2), nullable=False)
-    snapshot_fat_g: Mapped[float] = mapped_column(Numeric(6, 2), nullable=False)
-    snapshot_fiber_g: Mapped[float | None] = mapped_column(Numeric(6, 2), nullable=True)
+    snapshot_calories: Mapped[Decimal] = mapped_column(Numeric(7, 2), nullable=False)
+    snapshot_protein_g: Mapped[Decimal] = mapped_column(Numeric(6, 2), nullable=False)
+    snapshot_carbs_g: Mapped[Decimal] = mapped_column(Numeric(6, 2), nullable=False)
+    snapshot_fat_g: Mapped[Decimal] = mapped_column(Numeric(6, 2), nullable=False)
+    snapshot_fiber_g: Mapped[Decimal | None] = mapped_column(Numeric(6, 2), nullable=True)
 
     logged_at: Mapped[datetime.datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
@@ -204,7 +205,7 @@ class QuickMealItem(Base):
     food_id: Mapped[int] = mapped_column(
         Integer, ForeignKey("food.id", ondelete="RESTRICT"), nullable=False
     )
-    quantity_g: Mapped[float] = mapped_column(Numeric(7, 2), nullable=False)
+    quantity_g: Mapped[Decimal] = mapped_column(Numeric(7, 2), nullable=False)
 
     quick_meal: Mapped["QuickMeal"] = relationship("QuickMeal", back_populates="items")
     food: Mapped["Food"] = relationship("Food", back_populates="quick_meal_items")
