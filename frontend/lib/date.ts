@@ -1,0 +1,50 @@
+/**
+ * Date utility for safely managing local calendar dates (YYYY-MM-DD).
+ * 
+ * In FITNESS OS, the backend expects the exact calendar date (YYYY-MM-DD)
+ * to scope queries. We must avoid naive new Date().toISOString() as it uses UTC,
+ * which rolls over incorrectly depending on timezone.
+ */
+
+export function getLocalDateString(date?: Date): string {
+  const d = date || new Date();
+  
+  // Create a string in the local timezone: YYYY-MM-DD
+  // padStart ensures months/days < 10 have leading zeroes.
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  
+  return `${year}-${month}-${day}`;
+}
+
+/**
+ * Returns a new Date object representing the given YYYY-MM-DD string
+ * parsed safely in the local timezone, not UTC.
+ */
+export function parseLocalDateSafe(dateString: string): Date {
+  const [year, month, day] = dateString.split('-').map(Number);
+  // month is 0-indexed in Date constructor
+  return new Date(year, month - 1, day);
+}
+
+/**
+ * Add or subtract days from a YYYY-MM-DD string.
+ */
+export function addDays(dateString: string, days: number): string {
+  const d = parseLocalDateSafe(dateString);
+  d.setDate(d.getDate() + days);
+  return getLocalDateString(d);
+}
+
+/**
+ * Pretty format a date string for display (e.g. "Mon, Sep 9").
+ */
+export function formatDisplayDate(dateString: string): string {
+  const d = parseLocalDateSafe(dateString);
+  return d.toLocaleDateString(undefined, {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric'
+  });
+}
