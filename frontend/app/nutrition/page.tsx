@@ -121,7 +121,7 @@ export default function NutritionPage() {
       </Card>
 
       <h2 className="text-lg font-semibold mt-8 mb-4">Today&apos;s Meals</h2>
-      {summary.meals.length === 0 ? (
+      {(!summary.meals || summary.meals.length === 0) ? (
         <Card className="bg-neutral-900/50 border-neutral-800 border-dashed">
           <CardContent className="p-8 text-center text-neutral-500">
             No meals logged today.
