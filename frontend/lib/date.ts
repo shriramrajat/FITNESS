@@ -37,14 +37,17 @@ export function addDays(dateString: string, days: number): string {
   return getLocalDateString(d);
 }
 
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
 /**
- * Pretty format a date string for display (e.g. "Mon, Sep 9").
+ * Pretty format a date string for display (e.g. "Thu, Sep 10").
+ * Uses explicit lookup arrays for 100% deterministic SSR/CSR hydration match.
  */
 export function formatDisplayDate(dateString: string): string {
   const d = parseLocalDateSafe(dateString);
-  return d.toLocaleDateString(undefined, {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric'
-  });
+  const weekday = WEEKDAYS[d.getDay()];
+  const month = MONTHS[d.getMonth()];
+  const day = d.getDate();
+  return `${weekday}, ${month} ${day}`;
 }
