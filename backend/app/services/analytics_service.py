@@ -25,7 +25,7 @@ from app.models.body import BodyMeasurement, WeightEntry
 from app.models.nutrition import Meal, MealItem
 from app.models.profile import Profile
 from app.models.recovery import RecoveryLog
-from app.models.workout import Exercise, PersonalRecord, WorkoutSession, WorkoutSet
+from app.models.workout import Exercise, PersonalRecord, WorkoutPlan, WorkoutSession, WorkoutSet
 from app.schemas.analytics import (
     ActivityAnalytics,
     AdherenceAnalytics,
@@ -35,6 +35,7 @@ from app.schemas.analytics import (
     HydrationAnalytics,
     NutritionAnalytics,
     Observation,
+    ExerciseProgression,
     PRRecord,
     RecoveryAnalytics,
     StrengthAnalytics,
@@ -69,12 +70,12 @@ def _body_analytics(db: Session, start_date: datetime.date, end_date: datetime.d
     stmt = (
         select(WeightEntry)
         .where(WeightEntry.date >= start_date, WeightEntry.date <= end_date)
-        .order_by(WeightEntry.date.asc(), WeightEntry.logged_at.desc())
+        .order_by(WeightEntry.date.asc(), WeightEntry.logged_at.asc())
     )
     all_entries = db.execute(stmt).scalars().all()
 
-    # Canonical: first (asc date, desc logged_at desc = most recent log that day).
-    # After ordering by date ASC, logged_at DESC, we keep the first per date.
+    # Canonical: earliest log entry per calendar date (morning weigh-in convention).
+    # After ordering by date ASC, logged_at ASC, we keep the first per date.
     canonical: Dict[datetime.date, Decimal] = {}
     for e in all_entries:
         d = e.date if isinstance(e.date, datetime.date) else e.date.date()
@@ -244,7 +245,9 @@ def _nutrition_analytics(db: Session, start_date: datetime.date, end_date: datet
 # Training Analytics
 # ─────────────────────────────────────────────────────────────────────────────
 
-def _training_analytics(db: Session, start_date: datetime.date, end_date: datetime.date, period_days: int) -> TrainingAnalytics:
+def _training_analytics(
+    db: Session, start_date: datetime.date, end_date: datetime.date, period_days: int, profile: Optional[Profile]
+) -> Tuple[TrainingAnalytics, List[ExerciseProgression]]:
     """
     Volume:
         weighted:            weight_kg * reps
@@ -253,20 +256,49 @@ def _training_analytics(db: Session, start_date: datetime.date, end_date: dateti
         timed / cardio:      no volume — accumulate duration_seconds
     Warmup sets excluded from volume.
     """
-    # Get completed sessions in period
-    sessions = db.execute(
-        select(WorkoutSession)
+    # Get completed sessions in period along with plan name
+    session_rows = db.execute(
+        select(WorkoutSession, WorkoutPlan.name.label("plan_name"))
+        .outerjoin(WorkoutPlan, WorkoutSession.plan_id == WorkoutPlan.id)
         .where(
             WorkoutSession.date >= start_date,
             WorkoutSession.date <= end_date,
             WorkoutSession.ended_at.is_not(None),
         )
-    ).scalars().all()
+    ).all()
 
-    if not sessions:
-        return TrainingAnalytics()
+    tgt_per_week = profile.training_days_per_week if profile else None
+    tgt_total = None
+    consistency_pct = None
+    if tgt_per_week:
+        weeks_num = float(period_days) / 7.0
+        tgt_total = max(1, int(round(weeks_num * tgt_per_week)))
 
+    if not session_rows:
+        if tgt_total:
+            consistency_pct = Decimal("0.0")
+        return TrainingAnalytics(
+            target_sessions_per_week=tgt_per_week,
+            target_sessions_total=tgt_total,
+            consistency_pct=consistency_pct,
+        ), []
+
+    sessions = [r[0] for r in session_rows]
     session_ids = [s.id for s in sessions]
+
+    sessions_by_plan: Dict[str, int] = defaultdict(int)
+    sessions_by_week: Dict[str, int] = defaultdict(int)
+
+    for s, p_name in session_rows:
+        p_key = p_name if p_name else (s.name if s.name else "Custom Session")
+        sessions_by_plan[p_key] += 1
+
+        s_date = s.date if isinstance(s.date, datetime.date) else s.date.date()
+        mon = s_date - datetime.timedelta(days=s_date.weekday())
+        sessions_by_week[mon.isoformat()] += 1
+
+    if tgt_total:
+        consistency_pct = _pct(len(sessions), tgt_total)
 
     # Get all sets for these sessions, with exercise type
     rows = db.execute(
@@ -321,22 +353,118 @@ def _training_analytics(db: Session, start_date: datetime.date, end_date: dateti
     weeks = max(Decimal(str(period_days)) / Decimal("7"), Decimal("1"))
     avg_per_week = _q1(Decimal(len(sessions)) / weeks)
 
-    return TrainingAnalytics(
+    # Compute exercise progressions across the period
+    exercise_progressions: List[ExerciseProgression] = []
+    for ex_id in exercise_ids:
+        ex_sets = db.execute(
+            select(
+                WorkoutSession.date.label("sess_date"),
+                WorkoutSet.weight_kg,
+                WorkoutSet.bodyweight_kg,
+                WorkoutSet.reps,
+                WorkoutSet.duration_seconds,
+                Exercise.name.label("ex_name"),
+                Exercise.exercise_type.label("ex_type"),
+            )
+            .join(WorkoutSession, WorkoutSet.session_id == WorkoutSession.id)
+            .join(Exercise, WorkoutSet.exercise_id == Exercise.id)
+            .where(
+                WorkoutSet.session_id.in_(session_ids),
+                WorkoutSet.exercise_id == ex_id,
+                WorkoutSet.is_warmup == False,
+            )
+            .order_by(WorkoutSession.date.asc(), WorkoutSet.id.asc())
+        ).all()
+
+        if not ex_sets:
+            continue
+
+        ex_name = ex_sets[0].ex_name
+        ex_type = ex_sets[0].ex_type
+
+        by_date = defaultdict(list)
+        best_weight = None
+
+        for r_item in ex_sets:
+            d_val = r_item.sess_date if isinstance(r_item.sess_date, datetime.date) else r_item.sess_date.date()
+            w_dec = Decimal(str(r_item.weight_kg)) if r_item.weight_kg is not None else None
+            bw_dec = Decimal(str(r_item.bodyweight_kg)) if r_item.bodyweight_kg is not None else None
+
+            if w_dec is not None:
+                if best_weight is None or w_dec > best_weight:
+                    best_weight = w_dec
+
+            by_date[d_val].append((w_dec, bw_dec, r_item.reps, r_item.duration_seconds))
+
+        sorted_dates = sorted(by_date.keys())
+
+        def get_top_set(sets_list, e_type):
+            if e_type in ("weighted", "bodyweight_weighted"):
+                return max(sets_list, key=lambda s: (s[0] or Decimal("0"), s[2] or 0))
+            elif e_type == "bodyweight":
+                return max(sets_list, key=lambda s: (s[2] or 0, s[1] or Decimal("0")))
+            else:
+                return max(sets_list, key=lambda s: (s[3] or 0, s[2] or 0))
+
+        first_date = sorted_dates[0]
+        last_date = sorted_dates[-1]
+
+        first_top = get_top_set(by_date[first_date], ex_type)
+        last_top = get_top_set(by_date[last_date], ex_type)
+
+        weight_change = None
+        if ex_type in ("weighted", "bodyweight_weighted") and first_top[0] is not None and last_top[0] is not None:
+            weight_change = _q2(last_top[0] - first_top[0])
+
+        reps_change = None
+        if first_top[2] is not None and last_top[2] is not None:
+            reps_change = last_top[2] - first_top[2]
+
+        exercise_progressions.append(
+            ExerciseProgression(
+                exercise_id=ex_id,
+                exercise_name=ex_name,
+                exercise_type=ex_type,
+                first_session_date=first_date,
+                first_top_weight_kg=_q2(first_top[0]) if first_top[0] is not None else None,
+                first_top_reps=first_top[2],
+                last_session_date=last_date,
+                last_top_weight_kg=_q2(last_top[0]) if last_top[0] is not None else None,
+                last_top_reps=last_top[2],
+                weight_change_kg=weight_change,
+                reps_change=reps_change,
+                best_weight_kg=_q2(best_weight) if best_weight is not None else None,
+                sessions_count=len(sorted_dates),
+            )
+        )
+
+    exercise_progressions.sort(key=lambda x: x.sessions_count, reverse=True)
+
+    ta = TrainingAnalytics(
         total_sessions=len(sessions),
         avg_sessions_per_week=avg_per_week,
+        target_sessions_per_week=tgt_per_week,
+        target_sessions_total=tgt_total,
+        consistency_pct=consistency_pct,
         total_sets=total_sets,
         total_reps=total_reps,
         total_volume_kg=_q2(total_volume) if has_any_volume else None,
         total_duration_seconds=total_duration,
         unique_exercises=len(exercise_ids),
+        sessions_by_plan=dict(sessions_by_plan),
+        sessions_by_week=dict(sessions_by_week),
+        exercise_progressions=exercise_progressions,
     )
+    return ta, exercise_progressions
 
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Strength Analytics (PRs)
 # ─────────────────────────────────────────────────────────────────────────────
 
-def _strength_analytics(db: Session, start_date: datetime.date, end_date: datetime.date) -> StrengthAnalytics:
+def _strength_analytics(
+    db: Session, start_date: datetime.date, end_date: datetime.date, exercise_progressions: List[ExerciseProgression]
+) -> StrengthAnalytics:
     rows = db.execute(
         select(PersonalRecord, Exercise.name)
         .join(Exercise, PersonalRecord.exercise_id == Exercise.id)
@@ -350,11 +478,18 @@ def _strength_analytics(db: Session, start_date: datetime.date, end_date: dateti
         prs.append(PRRecord(
             exercise_name=ex_name,
             pr_type=pr.pr_type,
-            value=pr.value,
+            value=_q2(Decimal(str(pr.value))),
             achieved_on=achieved,
         ))
 
-    return StrengthAnalytics(prs_in_period=prs, total_prs_in_period=len(prs))
+    top_lifts = [ep for ep in exercise_progressions if ep.best_weight_kg is not None]
+    top_lifts.sort(key=lambda x: x.best_weight_kg or Decimal("0"), reverse=True)
+
+    return StrengthAnalytics(
+        prs_in_period=prs,
+        total_prs_in_period=len(prs),
+        top_lifts=top_lifts,
+    )
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -548,7 +683,7 @@ def _weekly_summaries(
         wt_rows = db.execute(
             select(WeightEntry.date, WeightEntry.weight_kg)
             .where(WeightEntry.date >= w_start, WeightEntry.date <= w_end)
-            .order_by(WeightEntry.date.asc(), WeightEntry.logged_at.desc())
+            .order_by(WeightEntry.date.asc(), WeightEntry.logged_at.asc())
         ).all()
         canonical_wt: Dict[datetime.date, Decimal] = {}
         for r in wt_rows:
@@ -813,8 +948,8 @@ def build_analytics_report(db: Session, end_date: datetime.date, days: int) -> A
 
     body = _body_analytics(db, start_date, end_date, profile)
     nutrition = _nutrition_analytics(db, start_date, end_date, profile)
-    training = _training_analytics(db, start_date, end_date, period_days)
-    strength = _strength_analytics(db, start_date, end_date)
+    training, ex_progressions = _training_analytics(db, start_date, end_date, period_days, profile)
+    strength = _strength_analytics(db, start_date, end_date, ex_progressions)
     recovery = _recovery_analytics(db, start_date, end_date)
     activity = _activity_analytics(db, start_date, end_date)
     hydration = _hydration_analytics(db, start_date, end_date, profile)

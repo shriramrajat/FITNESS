@@ -149,12 +149,29 @@ function buildChatGPTReport(report: AnalyticsReport): string {
 
   lines.push(`TRAINING`)
   lines.push(`Sessions: ${training.total_sessions}`)
+  if (training.target_sessions_total != null) lines.push(`Target sessions: ${training.target_sessions_total} (${training.target_sessions_per_week}/week target)`)
+  if (training.consistency_pct != null) lines.push(`Training consistency: ${training.consistency_pct}%`)
   if (training.avg_sessions_per_week != null) lines.push(`Average sessions/week: ${training.avg_sessions_per_week}`)
   lines.push(`Total sets: ${training.total_sets}`)
   lines.push(`Total reps: ${training.total_reps}`)
   if (training.total_volume_kg != null) lines.push(`Total volume: ${Number(training.total_volume_kg).toFixed(0)} kg`)
   if (training.total_duration_seconds > 0) lines.push(`Total timed duration: ${Math.round(training.total_duration_seconds / 60)} min`)
   lines.push(`Unique exercises: ${training.unique_exercises}`)
+  if (training.sessions_by_plan && Object.keys(training.sessions_by_plan).length > 0) {
+    lines.push("Sessions by plan:")
+    Object.entries(training.sessions_by_plan).forEach(([plan, count]) => {
+      lines.push(`  ${plan}: ${count} session(s)`)
+    })
+  }
+  if (training.exercise_progressions && training.exercise_progressions.length > 0) {
+    lines.push("Exercise progressions:")
+    training.exercise_progressions.forEach(ep => {
+      const firstStr = ep.first_top_weight_kg != null ? `${ep.first_top_weight_kg}kg x ${ep.first_top_reps}` : `${ep.first_top_reps ?? "?"} reps`
+      const lastStr = ep.last_top_weight_kg != null ? `${ep.last_top_weight_kg}kg x ${ep.last_top_reps}` : `${ep.last_top_reps ?? "?"} reps`
+      const chg = ep.weight_change_kg != null ? ` [${Number(ep.weight_change_kg) >= 0 ? "+" : ""}${ep.weight_change_kg}kg]` : ""
+      lines.push(`  ${ep.exercise_name}: ${firstStr} (${ep.first_session_date}) → ${lastStr} (${ep.last_session_date})${chg}`)
+    })
+  }
   if (strength.prs_in_period.length > 0) {
     lines.push(`PRs achieved: ${strength.total_prs_in_period}`)
     strength.prs_in_period.slice(0, 5).forEach(pr => {
@@ -493,7 +510,11 @@ export default function ProgressPage() {
           <CardHeader><CardTitle>Training</CardTitle></CardHeader>
           <CardContent>
             <div className="grid grid-cols-2 gap-4 mb-4">
-              <StatCard label="Sessions" value={String(training.total_sessions)} sub={training.avg_sessions_per_week != null ? `${training.avg_sessions_per_week}/week` : undefined} />
+              <StatCard
+                label="Sessions"
+                value={String(training.total_sessions)}
+                sub={training.consistency_pct != null ? `Consistency: ${training.consistency_pct}% (${training.target_sessions_total || "?"} target)` : training.avg_sessions_per_week != null ? `${training.avg_sessions_per_week}/week` : undefined}
+              />
               <StatCard label="Total Sets" value={String(training.total_sets)} sub={`${training.total_reps} reps`} />
               <StatCard label="Volume" value={training.total_volume_kg != null ? `${Number(training.total_volume_kg).toFixed(0)} kg` : "—"} />
               <StatCard label="Exercises" value={String(training.unique_exercises)} />
@@ -501,6 +522,21 @@ export default function ProgressPage() {
             {training.total_duration_seconds > 0 && (
               <p className="text-sm text-neutral-500 mb-4">Timed: {Math.round(training.total_duration_seconds / 60)} min</p>
             )}
+
+            {/* Sessions by Plan breakdown */}
+            {training.sessions_by_plan && Object.keys(training.sessions_by_plan).length > 0 && (
+              <div className="mb-4 pt-3 border-t border-neutral-800">
+                <p className="text-xs text-neutral-500 uppercase tracking-wide mb-2">Sessions by Plan</p>
+                <div className="flex flex-wrap gap-2">
+                  {Object.entries(training.sessions_by_plan).map(([planName, count]) => (
+                    <span key={planName} className="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-medium bg-neutral-800 text-neutral-300 border border-neutral-700">
+                      {planName}: <strong className="ml-1 text-white">{count}</strong>
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+
             {/* Sessions per week chart */}
             {weeklyChartData.some(d => d.sessions > 0) && (
               <div className="mt-2 pt-3 border-t border-neutral-800">
@@ -518,6 +554,42 @@ export default function ProgressPage() {
                 </div>
               </div>
             )}
+
+            {/* Exercise Progressions */}
+            {training.exercise_progressions && training.exercise_progressions.length > 0 && (
+              <div className="mt-4 pt-3 border-t border-neutral-800">
+                <p className="text-xs text-neutral-500 uppercase tracking-wide mb-2">Exercise Progression ({training.exercise_progressions.length})</p>
+                <div className="space-y-2">
+                  {training.exercise_progressions.slice(0, 6).map((ep) => (
+                    <div key={ep.exercise_id} className="bg-neutral-800/40 rounded-lg p-2.5 text-xs flex justify-between items-center">
+                      <div>
+                        <p className="font-medium text-neutral-200">{ep.exercise_name}</p>
+                        <p className="text-neutral-500 mt-0.5">
+                          {ep.first_top_weight_kg != null ? `${ep.first_top_weight_kg}kg×${ep.first_top_reps}` : `${ep.first_top_reps ?? "—"} reps`}
+                          {" → "}
+                          <span className="text-neutral-300 font-medium">{ep.last_top_weight_kg != null ? `${ep.last_top_weight_kg}kg×${ep.last_top_reps}` : `${ep.last_top_reps ?? "—"} reps`}</span>
+                        </p>
+                      </div>
+                      <div className="text-right">
+                        {ep.weight_change_kg != null ? (
+                          <span className={`font-semibold ${Number(ep.weight_change_kg) > 0 ? "text-green-400" : Number(ep.weight_change_kg) < 0 ? "text-red-400" : "text-neutral-400"}`}>
+                            {Number(ep.weight_change_kg) > 0 ? "+" : ""}{ep.weight_change_kg} kg
+                          </span>
+                        ) : ep.reps_change != null ? (
+                          <span className={`font-semibold ${ep.reps_change > 0 ? "text-green-400" : ep.reps_change < 0 ? "text-red-400" : "text-neutral-400"}`}>
+                            {ep.reps_change > 0 ? "+" : ""}{ep.reps_change} reps
+                          </span>
+                        ) : (
+                          <span className="text-neutral-500">{ep.sessions_count} logs</span>
+                        )}
+                        <p className="text-[10px] text-neutral-600 mt-0.5">{ep.sessions_count} session{ep.sessions_count !== 1 ? "s" : ""}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
             {/* PRs */}
             {strength.prs_in_period.length > 0 && (
               <div className="mt-4 pt-3 border-t border-neutral-800">

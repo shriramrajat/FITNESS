@@ -61,16 +61,40 @@ export interface NutritionAnalytics {
   avg_fiber_g: number | null;
 }
 
+// ─── Exercise Progression ──────────────────────────────────────────────────
+
+export interface ExerciseProgression {
+  exercise_id: number;
+  exercise_name: string;
+  exercise_type: string;
+  first_session_date: string;
+  first_top_weight_kg: number | null;
+  first_top_reps: number | null;
+  last_session_date: string;
+  last_top_weight_kg: number | null;
+  last_top_reps: number | null;
+  weight_change_kg: number | null;
+  reps_change: number | null;
+  best_weight_kg: number | null;
+  sessions_count: number;
+}
+
 // ─── Training ─────────────────────────────────────────────────────────────────
 
 export interface TrainingAnalytics {
   total_sessions: number;
   avg_sessions_per_week: number | null;
+  target_sessions_per_week: number | null;
+  target_sessions_total: number | null;
+  consistency_pct: number | null;
   total_sets: number;
   total_reps: number;
   total_volume_kg: number | null;
   total_duration_seconds: number;
   unique_exercises: number;
+  sessions_by_plan: Record<string, number>;
+  sessions_by_week: Record<string, number>;
+  exercise_progressions: ExerciseProgression[];
 }
 
 // ─── Strength ─────────────────────────────────────────────────────────────────
@@ -85,6 +109,7 @@ export interface PRRecord {
 export interface StrengthAnalytics {
   prs_in_period: PRRecord[];
   total_prs_in_period: number;
+  top_lifts: ExerciseProgression[];
 }
 
 // ─── Recovery ─────────────────────────────────────────────────────────────────

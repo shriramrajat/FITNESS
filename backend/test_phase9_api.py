@@ -189,8 +189,9 @@ def test_canonical_weight():
     check("27. Only 1 canonical weight per day", body["days_logged"] == 1)
     # Canonical is the most-recently-logged entry per our implementation
     # (ordered date ASC, logged_at DESC → first pick is most recent log)
-    check("28. Canonical weight is one of the logged values", 
-          body["first_weight_kg"] in ["72.50", "73.00"])
+    # Canonical is earliest logged reading on that date (07:00 entry = 72.50)
+    check("28. Canonical weight is earliest logged reading (72.50)", 
+          str(body["first_weight_kg"]) == "72.50", f"got {body['first_weight_kg']}")
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -661,6 +662,11 @@ def test_90_day_report():
 # MAIN
 # ─────────────────────────────────────────────────────────────────────────────
 
+def test_end_date_required():
+    print("\n-- END_DATE REQUIRED TEST --")
+    r = client.get("/api/analytics/report?days=7")
+    check("103. Missing end_date returns 422 Unprocessable Entity", r.status_code == 422, f"got {r.status_code}")
+
 def main():
     print("=" * 60)
     print("PHASE 9 — ANALYTICS API TESTS")
@@ -684,6 +690,7 @@ def main():
     test_observations()
     test_single_day_boundary()
     test_90_day_report()
+    test_end_date_required()
 
     cleanup()
 

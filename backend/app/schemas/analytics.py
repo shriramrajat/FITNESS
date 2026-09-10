@@ -62,9 +62,28 @@ class NutritionAnalytics(BaseModel):
     avg_fiber_g: Optional[Decimal] = None
 
 
+class ExerciseProgression(BaseModel):
+    exercise_id: int
+    exercise_name: str
+    exercise_type: str
+    first_session_date: datetime.date
+    first_top_weight_kg: Optional[Decimal] = None
+    first_top_reps: Optional[int] = None
+    last_session_date: datetime.date
+    last_top_weight_kg: Optional[Decimal] = None
+    last_top_reps: Optional[int] = None
+    weight_change_kg: Optional[Decimal] = None
+    reps_change: Optional[int] = None
+    best_weight_kg: Optional[Decimal] = None
+    sessions_count: int = 0
+
+
 class TrainingAnalytics(BaseModel):
     total_sessions: int = 0
     avg_sessions_per_week: Optional[Decimal] = None
+    target_sessions_per_week: Optional[int] = None
+    target_sessions_total: Optional[int] = None
+    consistency_pct: Optional[Decimal] = None
     total_sets: int = 0
     total_reps: int = 0
     # weighted: weight_kg * reps; bodyweight_weighted: (bodyweight+added)*reps
@@ -72,6 +91,9 @@ class TrainingAnalytics(BaseModel):
     # timed + cardio duration
     total_duration_seconds: int = 0
     unique_exercises: int = 0
+    sessions_by_plan: dict[str, int] = {}
+    sessions_by_week: dict[str, int] = {}
+    exercise_progressions: List[ExerciseProgression] = []
 
 
 class PRRecord(BaseModel):
@@ -84,6 +106,7 @@ class PRRecord(BaseModel):
 class StrengthAnalytics(BaseModel):
     prs_in_period: List[PRRecord] = []
     total_prs_in_period: int = 0
+    top_lifts: List[ExerciseProgression] = []
 
 
 class RecoveryAnalytics(BaseModel):
