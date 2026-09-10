@@ -45,19 +45,25 @@ export default function RootLayout({
           dangerouslySetInnerHTML={{
             __html: `
               if ('serviceWorker' in navigator) {
-                window.addEventListener('load', function() {
-                  navigator.serviceWorker.register('/sw.js').then(function(registration) {
-                    var apiUrl = "${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}";
-                    var notifySw = function() {
-                      var sw = registration.active || navigator.serviceWorker.controller;
-                      if (sw) {
-                        sw.postMessage({ type: 'SET_API_URL', apiUrl: apiUrl });
-                      }
-                    };
-                    notifySw();
-                    registration.onupdatefound = notifySw;
+                if ("${process.env.NODE_ENV}" === "production") {
+                  window.addEventListener('load', function() {
+                    navigator.serviceWorker.register('/sw.js').then(function(registration) {
+                      var apiUrl = "${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}";
+                      var notifySw = function() {
+                        var sw = registration.active || navigator.serviceWorker.controller;
+                        if (sw) {
+                          sw.postMessage({ type: 'SET_API_URL', apiUrl: apiUrl });
+                        }
+                      };
+                      notifySw();
+                      registration.onupdatefound = notifySw;
+                    });
                   });
-                });
+                } else {
+                  navigator.serviceWorker.getRegistrations().then(function(registrations) {
+                    for (var r of registrations) { r.unregister(); }
+                  });
+                }
               }
             `,
           }}

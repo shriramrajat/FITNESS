@@ -1,4 +1,4 @@
-﻿"""
+"""
 Central application configuration.
 
 Reads settings from environment variables, falling back to a .env file
@@ -27,6 +27,8 @@ class Settings(BaseSettings):
     @field_validator("DATABASE_URL")
     @classmethod
     def database_url_must_be_postgres(cls, v: str) -> str:
+        if v.startswith("postgres://"):
+            v = "postgresql://" + v[len("postgres://"):]
         if not v.startswith("postgresql"):
             raise ValueError(
                 "DATABASE_URL must be a PostgreSQL connection string "
@@ -45,7 +47,12 @@ class Settings(BaseSettings):
 
     @property
     def cors_origins_list(self) -> list[str]:
-        return [o.strip() for o in self.CORS_ORIGINS.split(",") if o.strip()]
+        origins = []
+        for o in self.CORS_ORIGINS.split(","):
+            cleaned = o.strip().rstrip("/")
+            if cleaned:
+                origins.append(cleaned)
+        return origins or ["*"]
 
     model_config = {"env_file": str(_ENV_FILE), "extra": "ignore"}
 

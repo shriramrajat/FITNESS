@@ -1,4 +1,4 @@
-const CACHE_NAME = 'fitness-os-v3';
+const CACHE_NAME = 'fitness-os-v4';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
