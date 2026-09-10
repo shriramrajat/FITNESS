@@ -22,6 +22,7 @@ from app.routers import weight as weight_router
 from app.routers import body_measurements as body_measurements_router
 from app.routers import progress as progress_router
 from app.routers import today as today_router
+from app.routers import analytics as analytics_router
 
 
 def create_app() -> FastAPI:
@@ -139,6 +140,13 @@ def create_app() -> FastAPI:
         today_router.router,
         prefix="/api/today",
         tags=["Today Dashboard"],
+    )
+
+    # Phase 9: Analytics + ChatGPT Export
+    app.include_router(
+        analytics_router.router,
+        prefix="/api/analytics",
+        tags=["Analytics"],
     )
 
     return app
