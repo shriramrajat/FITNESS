@@ -69,7 +69,7 @@ export default function TodayPage() {
   }
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-500">
+    <div className="space-y-4 animate-in fade-in duration-500">
       
       {/* HEADER */}
       <div className="flex items-center justify-between">
