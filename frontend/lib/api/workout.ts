@@ -52,8 +52,11 @@ export const workoutApi = {
   getSessions: (date: string) =>
     api.get<WorkoutSession[]>('/api/workout-sessions', { params: { date } }),
 
-  startSession: (data: { date: string; plan_id?: number; notes?: string }) =>
-    api.post<WorkoutSession>('/api/workout-sessions', data),
+  startSession: (data: { date: string; plan_id?: number; notes?: string; started_at?: string }) =>
+    api.post<WorkoutSession>('/api/workout-sessions', {
+      started_at: new Date().toISOString(),
+      ...data,
+    }),
 
   finishSession: (sessionId: number, data: { ended_at: string }) =>
     api.put<WorkoutSession>(`/api/workout-sessions/${sessionId}`, data),

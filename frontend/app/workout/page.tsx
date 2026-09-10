@@ -92,7 +92,11 @@ export default function WorkoutPage() {
     setError(null)
     setSubmitting(true)
     try {
-      const s = await workoutApi.startSession({ date, plan_id: planId })
+      const s = await workoutApi.startSession({
+        date,
+        plan_id: planId,
+        started_at: new Date().toISOString(),
+      })
       setSessions([...sessions, s])
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Failed to start workout session.")
