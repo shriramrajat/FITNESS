@@ -16,16 +16,18 @@ from app.models.workout import Exercise, WorkoutSession, WorkoutSet
 client = TestClient(app)
 
 
-# ─────────────────────────────────────────────────────────────────────────────
-# Helpers
-# ─────────────────────────────────────────────────────────────────────────────
+TEST_BASE_DATE = datetime.date(1986, 9, 1)
+TEST_PLAN_PREFIX = "TestRunPhase31_"
+TEST_DATE_START = "1986-07-01"
+TEST_DATE_END = "1986-10-31"
+
 
 def _now_iso():
-    return datetime.datetime.now(datetime.timezone.utc).isoformat()
+    return datetime.datetime(1986, 9, 1, 12, 0, 0, tzinfo=datetime.timezone.utc).isoformat()
 
 
 def _date_iso(delta_days=0):
-    return (datetime.date.today() + datetime.timedelta(days=delta_days)).isoformat()
+    return (TEST_BASE_DATE + datetime.timedelta(days=delta_days)).isoformat()
 
 
 def _add_weight(date_iso: str, weight_kg: float):
@@ -37,7 +39,7 @@ def _add_weight(date_iso: str, weight_kg: float):
 
 def _clear_weight_entries():
     with SessionLocal() as db:
-        test_dates_sql = "date >= '2026-09-01' AND date <= '2026-09-30'"
+        test_dates_sql = f"date >= '{TEST_DATE_START}' AND date <= '{TEST_DATE_END}'"
         db.execute(text(f"DELETE FROM weight_entry WHERE {test_dates_sql}"))
         db.commit()
 
@@ -67,12 +69,12 @@ def _get_exercises():
 
 def setup():
     with SessionLocal() as db:
-        test_dates_sql = "date >= '2026-09-01' AND date <= '2026-09-30'"
+        test_dates_sql = f"date >= '{TEST_DATE_START}' AND date <= '{TEST_DATE_END}'"
         db.execute(text(f"DELETE FROM personal_record WHERE set_id IN (SELECT id FROM workout_set WHERE session_id IN (SELECT id FROM workout_session WHERE {test_dates_sql}))"))
         db.execute(text(f"DELETE FROM workout_set WHERE session_id IN (SELECT id FROM workout_session WHERE {test_dates_sql})"))
         db.execute(text(f"DELETE FROM workout_session WHERE {test_dates_sql}"))
-        db.execute(text("DELETE FROM workout_plan_exercise WHERE plan_id IN (SELECT id FROM workout_plan WHERE name LIKE 'Test%')"))
-        db.execute(text("DELETE FROM workout_plan WHERE name LIKE 'Test%'"))
+        db.execute(text(f"DELETE FROM workout_plan_exercise WHERE plan_id IN (SELECT id FROM workout_plan WHERE name LIKE '{TEST_PLAN_PREFIX}%')"))
+        db.execute(text(f"DELETE FROM workout_plan WHERE name LIKE '{TEST_PLAN_PREFIX}%'"))
         db.execute(text(f"DELETE FROM weight_entry WHERE {test_dates_sql}"))
         db.commit()
 
@@ -106,39 +108,39 @@ def test_historical_bodyweight_lookup():
     exs = _get_exercises()
 
     # A. Weight on 3 different dates
-    _add_weight("2026-09-01", 70.0)
-    _add_weight("2026-09-05", 69.0)
-    _add_weight("2026-09-09", 68.0)
+    _add_weight("1986-09-01", 70.0)
+    _add_weight("1986-09-05", 69.0)
+    _add_weight("1986-09-09", 68.0)
 
-    # B. Session dated 2026-09-05 → snapshot must be 69.0
-    session_05_id = _create_session("2026-09-05", "2026-09-05T08:00:00+00:00")
+    # B. Session dated 1986-09-05 → snapshot must be 69.0
+    session_05_id = _create_session("1986-09-05", "1986-09-05T08:00:00+00:00")
     r = client.post(f"/api/workout-sessions/{session_05_id}/sets", json={
         "exercise_id": exs["bodyweight"].id, "set_number": 1, "reps": 10
     })
     assert r.status_code == 201, r.text
     assert float(r.json()["bodyweight_kg"]) == 69.0, f"Expected 69.0 got {r.json()['bodyweight_kg']}"
-    print("FIX-2A. Snapshot for 2026-09-05 = 69.0: PASS")
+    print("FIX-2A. Snapshot for 1986-09-05 = 69.0: PASS")
 
-    # C. Session dated 2026-09-07 → snapshot must still be 69.0 (no entry on 07)
-    session_07_id = _create_session("2026-09-07", "2026-09-07T08:00:00+00:00")
+    # C. Session dated 1986-09-07 → snapshot must still be 69.0 (no entry on 07)
+    session_07_id = _create_session("1986-09-07", "1986-09-07T08:00:00+00:00")
     r = client.post(f"/api/workout-sessions/{session_07_id}/sets", json={
         "exercise_id": exs["bodyweight"].id, "set_number": 1, "reps": 8
     })
     assert r.status_code == 201, r.text
     assert float(r.json()["bodyweight_kg"]) == 69.0, f"Expected 69.0 got {r.json()['bodyweight_kg']}"
-    print("FIX-2B. Snapshot for 2026-09-07 (no entry, uses latest prior) = 69.0: PASS")
+    print("FIX-2B. Snapshot for 1986-09-07 (no entry, uses latest prior) = 69.0: PASS")
 
-    # D. Session dated 2026-09-01 → snapshot must be 70.0
-    session_01_id = _create_session("2026-09-01", "2026-09-01T08:00:00+00:00")
+    # D. Session dated 1986-09-01 → snapshot must be 70.0
+    session_01_id = _create_session("1986-09-01", "1986-09-01T08:00:00+00:00")
     r = client.post(f"/api/workout-sessions/{session_01_id}/sets", json={
         "exercise_id": exs["bodyweight"].id, "set_number": 1, "reps": 15
     })
     assert r.status_code == 201, r.text
     assert float(r.json()["bodyweight_kg"]) == 70.0, f"Expected 70.0 got {r.json()['bodyweight_kg']}"
-    print("FIX-2C. Snapshot for 2026-09-01 = 70.0: PASS")
+    print("FIX-2C. Snapshot for 1986-09-01 = 70.0: PASS")
 
     # E. Session dated before any weight entry → 400
-    session_pre_id = _create_session("2026-08-01", "2026-08-01T08:00:00+00:00")
+    session_pre_id = _create_session("1986-08-01", "1986-08-01T08:00:00+00:00")
     r = client.post(f"/api/workout-sessions/{session_pre_id}/sets", json={
         "exercise_id": exs["bodyweight"].id, "set_number": 1, "reps": 10
     })
@@ -169,20 +171,20 @@ def test_multiple_weight_entries_same_day():
     # Two entries on the same day: morning=72, evening=71
     with SessionLocal() as db:
         morning = WeightEntry(
-            date=datetime.date(2026, 9, 10),
+            date=datetime.date(1986, 9, 10),
             weight_kg=Decimal("72.0"),
-            logged_at=datetime.datetime(2026, 9, 10, 6, 0, 0, tzinfo=datetime.timezone.utc),
+            logged_at=datetime.datetime(1986, 9, 10, 6, 0, 0, tzinfo=datetime.timezone.utc),
         )
         evening = WeightEntry(
-            date=datetime.date(2026, 9, 10),
+            date=datetime.date(1986, 9, 10),
             weight_kg=Decimal("71.0"),
-            logged_at=datetime.datetime(2026, 9, 10, 20, 0, 0, tzinfo=datetime.timezone.utc),
+            logged_at=datetime.datetime(1986, 9, 10, 20, 0, 0, tzinfo=datetime.timezone.utc),
         )
         db.add(morning)
         db.add(evening)
         db.commit()
 
-    session_id = _create_session("2026-09-10", "2026-09-10T09:00:00+00:00")
+    session_id = _create_session("1986-09-10", "1986-09-10T09:00:00+00:00")
     r = client.post(f"/api/workout-sessions/{session_id}/sets", json={
         "exercise_id": exs["bodyweight"].id, "set_number": 1, "reps": 12
     })
@@ -320,7 +322,7 @@ def test_phase3_regression():
     today = _date_iso()
 
     # Plans
-    r = client.post("/api/workout-plans", json={"name": "Test Regression Plan"})
+    r = client.post("/api/workout-plans", json={"name": f"{TEST_PLAN_PREFIX}Regression_Plan"})
     assert r.status_code == 201
     plan_id = r.json()["id"]
 

@@ -31,12 +31,13 @@ def check(name: str, condition: bool, detail: str = ""):
 
 def cleanup():
     with SessionLocal() as db:
-        db.execute(text("DELETE FROM weight_entry WHERE date >= '1980-01-01' AND date <= '1990-01-31'"))
-        db.execute(text("DELETE FROM water_log WHERE date >= '1980-01-01' AND date <= '1990-01-31'"))
-        db.execute(text("DELETE FROM recovery_log WHERE date >= '1980-01-01' AND date <= '1990-01-31'"))
-        db.execute(text("DELETE FROM activity_log WHERE date >= '1980-01-01' AND date <= '1990-01-31'"))
-        db.execute(text("DELETE FROM meal_item WHERE meal_id IN (SELECT id FROM meal WHERE date >= '1980-01-01' AND date <= '1990-01-31')"))
-        db.execute(text("DELETE FROM meal WHERE date >= '1980-01-01' AND date <= '1990-01-31'"))
+        test_dates = "date >= '1990-01-01' AND date <= '1990-01-31'"
+        db.execute(text(f"DELETE FROM weight_entry WHERE {test_dates}"))
+        db.execute(text(f"DELETE FROM water_log WHERE {test_dates}"))
+        db.execute(text(f"DELETE FROM recovery_log WHERE {test_dates}"))
+        db.execute(text(f"DELETE FROM activity_log WHERE {test_dates}"))
+        db.execute(text(f"DELETE FROM meal_item WHERE meal_id IN (SELECT id FROM meal WHERE {test_dates})"))
+        db.execute(text(f"DELETE FROM meal WHERE {test_dates}"))
         db.commit()
 
 # Dates for tests

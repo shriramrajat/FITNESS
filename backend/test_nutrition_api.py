@@ -38,14 +38,18 @@ def check(name: str, condition: bool, detail: str = ""):
 # Setup/Teardown helpers
 # ─────────────────────────────────────────────────────────────────────────────
 
+TEST_DATE_START = "1986-01-01"
+TEST_DATE_END = "1986-12-31"
+
+
 def cleanup():
-    """Remove test data created by this suite only (test-named foods/meals)."""
+    """Remove test data created by this suite only (test-named foods/meals on historical test dates)."""
     with SessionLocal() as db:
-        db.execute(text("DELETE FROM quick_meal_item WHERE quick_meal_id IN (SELECT id FROM quick_meal WHERE name LIKE 'Test%')"))
-        db.execute(text("DELETE FROM quick_meal WHERE name LIKE 'Test%'"))
-        db.execute(text("DELETE FROM meal_item WHERE meal_id IN (SELECT id FROM meal WHERE name LIKE 'Test%' OR name IS NULL)"))
-        db.execute(text("DELETE FROM meal WHERE name LIKE 'Test%' OR date = '2026-01-01'"))
-        db.execute(text("DELETE FROM food WHERE name LIKE 'Test%'"))
+        db.execute(text(f"DELETE FROM quick_meal_item WHERE quick_meal_id IN (SELECT id FROM quick_meal WHERE name LIKE 'Test%')"))
+        db.execute(text(f"DELETE FROM quick_meal WHERE name LIKE 'Test%'"))
+        db.execute(text(f"DELETE FROM meal_item WHERE meal_id IN (SELECT id FROM meal WHERE date >= '{TEST_DATE_START}' AND date <= '{TEST_DATE_END}')"))
+        db.execute(text(f"DELETE FROM meal WHERE date >= '{TEST_DATE_START}' AND date <= '{TEST_DATE_END}' OR name LIKE 'Test%'"))
+        db.execute(text(f"DELETE FROM food WHERE name LIKE 'Test%'"))
         db.commit()
 
 
@@ -108,7 +112,7 @@ def test_food_library():
         check("9. Archived food excluded from listing", "Test ArchiveMe" not in names)
 
         # 10. Archived food cannot be newly logged (need a meal for this)
-        meal_r = client.post("/api/meals", json={"date": "2026-01-01", "meal_type": "lunch"})
+        meal_r = client.post("/api/meals", json={"date": "1986-01-01", "meal_type": "lunch"})
         meal_id_tmp = meal_r.json()["id"] if meal_r.status_code == 201 else None
         if meal_id_tmp:
             r10 = client.post(f"/api/meals/{meal_id_tmp}/items", json={
@@ -155,7 +159,7 @@ def test_meals():
     print("\n-- MEALS --")
 
     # 15. Create meal
-    r = client.post("/api/meals", json={"date": "2026-09-01", "meal_type": "breakfast", "name": "Test Breakfast"})
+    r = client.post("/api/meals", json={"date": "1986-09-01", "meal_type": "breakfast", "name": "Test Breakfast"})
     check("15. Create meal", r.status_code == 201, r.text)
     meal_id = r.json()["id"] if r.status_code == 201 else None
 
@@ -169,8 +173,8 @@ def test_meals():
     check("17. List meals", r17.status_code == 200 and isinstance(r17.json(), list))
 
     # 18. Date filtering
-    r18 = client.get("/api/meals?date=2026-09-01")
-    check("18. Date filtering", r18.status_code == 200 and all(m["date"] == "2026-09-01" for m in r18.json()))
+    r18 = client.get("/api/meals?date=1986-09-01")
+    check("18. Date filtering", r18.status_code == 200 and all(m["date"] == "1986-09-01" for m in r18.json()))
 
     # 19. Update meal
     if meal_id:
@@ -178,7 +182,7 @@ def test_meals():
         check("19. Update meal", r19.status_code == 200 and r19.json()["meal_type"] == "lunch")
 
     # 20. Delete meal
-    r20_tmp = client.post("/api/meals", json={"date": "2026-09-01", "meal_type": "snack", "name": "Test DeleteMe"})
+    r20_tmp = client.post("/api/meals", json={"date": "1986-09-01", "meal_type": "snack", "name": "Test DeleteMe"})
     if r20_tmp.status_code == 201:
         del_id = r20_tmp.json()["id"]
         r20 = client.delete(f"/api/meals/{del_id}")
@@ -289,7 +293,7 @@ def test_historical_snapshots():
     hf_id = r32.json()["id"] if r32.status_code == 201 else None
 
     # 33. Log 150g
-    meal_r = client.post("/api/meals", json={"date": "2026-09-01", "meal_type": "dinner", "name": "Test HistMeal"})
+    meal_r = client.post("/api/meals", json={"date": "1986-09-01", "meal_type": "dinner", "name": "Test HistMeal"})
     hist_meal_id = meal_r.json()["id"] if meal_r.status_code == 201 else None
     hist_item_id = None
     if hf_id and hist_meal_id:
@@ -345,7 +349,7 @@ def test_meal_totals(food_id):
     print("\n-- MEAL TOTALS --")
 
     # Create a fresh meal for totals testing
-    r = client.post("/api/meals", json={"date": "2026-09-02", "meal_type": "lunch", "name": "Test Totals Meal"})
+    r = client.post("/api/meals", json={"date": "1986-09-02", "meal_type": "lunch", "name": "Test Totals Meal"})
     tot_meal_id = r.json()["id"] if r.status_code == 201 else None
 
     if not tot_meal_id or not food_id:
@@ -381,7 +385,7 @@ def test_meal_totals(food_id):
 def test_daily_totals(food_id):
     print("\n-- DAILY NUTRITION TOTALS --")
 
-    DATE = "2026-09-03"
+    DATE = "1986-09-03"
 
     # Create 2 meals on same date
     m1 = client.post("/api/meals", json={"date": DATE, "meal_type": "breakfast", "name": "Test Daily B"}).json()
@@ -491,7 +495,7 @@ def test_quick_meals(food_id):
     check("65. Quick meal still valid (items intact)", r65.status_code == 200 and len(r65.json()["items"]) > 0)
 
     # 66. Log quick meal into a real meal
-    r66 = client.post(f"/api/quick-meals/{qm_id}/log", json={"date": "2026-09-04", "name": "Test Logged From QM"})
+    r66 = client.post(f"/api/quick-meals/{qm_id}/log", json={"date": "1986-09-04", "name": "Test Logged From QM"})
     check("66. Log quick meal into real meal", r66.status_code == 201, r66.text)
 
     if r66.status_code == 201:
@@ -539,7 +543,7 @@ def test_transactions(food_id):
     print("\n-- TRANSACTION SAFETY --")
 
     # 70. Invalid food_id during add_meal_item leaves no partial data
-    meal_r = client.post("/api/meals", json={"date": "2026-09-05", "meal_type": "snack", "name": "Test TxMeal"})
+    meal_r = client.post("/api/meals", json={"date": "1986-09-05", "meal_type": "snack", "name": "Test TxMeal"})
     tx_meal_id = meal_r.json()["id"] if meal_r.status_code == 201 else None
     if tx_meal_id:
         r70 = client.post(f"/api/meals/{tx_meal_id}/items", json={"food_id": 999999, "quantity_g": "100"})
@@ -552,7 +556,7 @@ def test_transactions(food_id):
     qm_tx_id = r71_qm.json()["id"] if r71_qm.status_code == 201 else None
     if qm_tx_id and food_id:
         client.post(f"/api/quick-meals/{qm_tx_id}/items", json={"food_id": food_id, "quantity_g": "100"})
-        r71 = client.post(f"/api/quick-meals/{qm_tx_id}/log", json={"date": "2026-09-06"})
+        r71 = client.post(f"/api/quick-meals/{qm_tx_id}/log", json={"date": "1986-09-06"})
         check("71. Quick meal log creates meal atomically", r71.status_code == 201, r71.text)
         if r71.status_code == 201:
             logged_id = r71.json()["id"]
@@ -563,7 +567,7 @@ def test_transactions(food_id):
     r72_qm = client.post("/api/quick-meals", json={"name": "Test EmptyQM", "meal_type": "dinner"})
     if r72_qm.status_code == 201:
         empty_qm_id = r72_qm.json()["id"]
-        r72 = client.post(f"/api/quick-meals/{empty_qm_id}/log", json={"date": "2026-09-06"})
+        r72 = client.post(f"/api/quick-meals/{empty_qm_id}/log", json={"date": "1986-09-06"})
         check("72. Empty quick meal log fails with 400", r72.status_code == 400, r72.text)
 
     # 73. Invalid quantity rolls back

@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { ApiError } from "@/lib/api/client"
 import { profileApi } from "@/lib/api/profile"
 import { Profile } from "@/lib/types"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -16,29 +17,41 @@ export default function SettingsPage() {
   const [success, setSuccess] = React.useState(false)
 
   const loadProfile = React.useCallback(async () => {
+    setLoading(true)
+    setError(null)
     try {
       const data = await profileApi.getProfile()
       setProfile(data)
-    } catch {
-      // If 404 or profile not found, present unconfigured setup state rather than blocking error
-      setProfile({
-        id: 1,
-        name: "",
-        date_of_birth: "",
-        sex: "male",
-        height_cm: 175,
-        target_weight_kg: 70,
-        activity_level: "moderately_active",
-        primary_goal: "maintenance",
-        training_days_per_week: 3,
-        workout_preference: "mixed",
-        daily_calorie_target: 2000,
-        daily_protein_target_g: 150,
-        daily_water_target_ml: 2500,
-        display_unit: "metric",
-        created_at: "",
-        updated_at: "",
-      })
+    } catch (err: unknown) {
+      if (err instanceof ApiError && err.status === 404) {
+        // 404 -> Profile not set up yet; present unconfigured setup state
+        setProfile({
+          id: 1,
+          name: "",
+          date_of_birth: "",
+          sex: "male",
+          height_cm: 175,
+          target_weight_kg: 70,
+          activity_level: "moderately_active",
+          primary_goal: "maintenance",
+          training_days_per_week: 3,
+          workout_preference: "mixed",
+          daily_calorie_target: 2000,
+          daily_protein_target_g: 150,
+          daily_water_target_ml: 2500,
+          display_unit: "metric",
+          created_at: "",
+          updated_at: "",
+        })
+      } else if (err instanceof ApiError) {
+        if (err.status === 500) {
+          setError("Something went wrong while loading your profile.")
+        } else {
+          setError(err.message || "An unexpected error occurred while loading your profile.")
+        }
+      } else {
+        setError("Unable to connect to Fitness OS. Please try again.")
+      }
     } finally {
       setLoading(false)
     }

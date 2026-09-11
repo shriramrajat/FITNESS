@@ -15,9 +15,9 @@ PASS = 0
 FAIL = 0
 FAILURES = []
 
-TODAY = "2026-10-01"
-TOMORROW = "2026-10-02"
-YESTERDAY = "2026-09-30"
+TODAY = "1985-10-01"
+TOMORROW = "1985-10-02"
+YESTERDAY = "1985-09-30"
 
 
 def check(name: str, condition: bool, detail: str = ""):
