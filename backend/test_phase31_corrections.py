@@ -37,7 +37,8 @@ def _add_weight(date_iso: str, weight_kg: float):
 
 def _clear_weight_entries():
     with SessionLocal() as db:
-        db.execute(text("DELETE FROM weight_entry"))
+        test_dates_sql = "date >= '2026-09-01' AND date <= '2026-09-30'"
+        db.execute(text(f"DELETE FROM weight_entry WHERE {test_dates_sql}"))
         db.commit()
 
 
@@ -66,12 +67,13 @@ def _get_exercises():
 
 def setup():
     with SessionLocal() as db:
-        db.execute(text("DELETE FROM personal_record"))
-        db.execute(text("DELETE FROM workout_set"))
-        db.execute(text("DELETE FROM workout_session"))
-        db.execute(text("DELETE FROM workout_plan_exercise"))
+        test_dates_sql = "date >= '2026-09-01' AND date <= '2026-09-30'"
+        db.execute(text(f"DELETE FROM personal_record WHERE set_id IN (SELECT id FROM workout_set WHERE session_id IN (SELECT id FROM workout_session WHERE {test_dates_sql}))"))
+        db.execute(text(f"DELETE FROM workout_set WHERE session_id IN (SELECT id FROM workout_session WHERE {test_dates_sql})"))
+        db.execute(text(f"DELETE FROM workout_session WHERE {test_dates_sql}"))
+        db.execute(text("DELETE FROM workout_plan_exercise WHERE plan_id IN (SELECT id FROM workout_plan WHERE name LIKE 'Test%')"))
         db.execute(text("DELETE FROM workout_plan WHERE name LIKE 'Test%'"))
-        db.execute(text("DELETE FROM weight_entry"))
+        db.execute(text(f"DELETE FROM weight_entry WHERE {test_dates_sql}"))
         db.commit()
 
 

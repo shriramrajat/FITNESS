@@ -19,8 +19,26 @@ export default function SettingsPage() {
     try {
       const data = await profileApi.getProfile()
       setProfile(data)
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Failed to load profile. Ensure the backend is running.")
+    } catch {
+      // If 404 or profile not found, present unconfigured setup state rather than blocking error
+      setProfile({
+        id: 1,
+        name: "",
+        date_of_birth: "",
+        sex: "male",
+        height_cm: 175,
+        target_weight_kg: 70,
+        activity_level: "moderately_active",
+        primary_goal: "maintenance",
+        training_days_per_week: 3,
+        workout_preference: "mixed",
+        daily_calorie_target: 2000,
+        daily_protein_target_g: 150,
+        daily_water_target_ml: 2500,
+        display_unit: "metric",
+        created_at: "",
+        updated_at: "",
+      })
     } finally {
       setLoading(false)
     }

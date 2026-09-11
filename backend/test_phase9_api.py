@@ -76,9 +76,25 @@ def _seed_profile_if_missing(db):
 
 
 def cleanup():
-    """Delete all test data in the 1985-03 date range and purge test records."""
-    from scripts.clean_demo_data import clean_personal_data
-    clean_personal_data()
+    """Delete all test data in the 1985-03 date range."""
+    with SessionLocal() as db:
+        test_dates_sql = "date >= '1985-03-01' AND date <= '1985-04-30'"
+        db.execute(text(f"DELETE FROM weight_entry WHERE {test_dates_sql}"))
+        db.execute(text(f"DELETE FROM water_log WHERE {test_dates_sql}"))
+        db.execute(text(f"DELETE FROM recovery_log WHERE {test_dates_sql}"))
+        db.execute(text(f"DELETE FROM activity_log WHERE {test_dates_sql}"))
+        db.execute(text("""
+            DELETE FROM meal_item WHERE meal_id IN
+            (SELECT id FROM meal WHERE date >= '1985-03-01' AND date <= '1985-04-30')
+        """))
+        db.execute(text("DELETE FROM meal WHERE date >= '1985-03-01' AND date <= '1985-04-30'"))
+        db.execute(text("""
+            DELETE FROM workout_set WHERE session_id IN
+            (SELECT id FROM workout_session WHERE date >= '1985-03-01' AND date <= '1985-04-30')
+        """))
+        db.execute(text("DELETE FROM workout_session WHERE date >= '1985-03-01' AND date <= '1985-04-30'"))
+        db.execute(text("DELETE FROM profile WHERE name = 'Test'"))
+        db.commit()
 
 
 # ─────────────────────────────────────────────────────────────────────────────

@@ -40,6 +40,9 @@ def clean_personal_data():
         db.execute(text("DELETE FROM water_log"))
         db.execute(text("DELETE FROM activity_log"))
 
+        # 4. Profile (unconfigured starting state)
+        db.execute(text("DELETE FROM profile"))
+
         db.commit()
         print("Personal/demo data cleanup complete.")
 

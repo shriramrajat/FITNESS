@@ -399,8 +399,7 @@ def run_all():
         print("\nAll checks passed.")
     print("="*52)
 
-    from scripts.clean_demo_data import clean_personal_data
-    clean_personal_data()
+    cleanup()
 
     return FAIL
 
