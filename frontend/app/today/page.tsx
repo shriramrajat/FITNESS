@@ -9,6 +9,7 @@ import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { ProgressBar } from "@/components/ui/progress"
 import { Skeleton } from "@/components/ui/skeleton"
+import Link from "next/link"
 import { CheckinModal } from "@/components/today/checkin-modal"
 
 export default function TodayPage() {
@@ -273,11 +274,19 @@ export default function TodayPage() {
                     </div>
                   ) : data.workout?.planned === false ? (
                     <div className="text-neutral-400">Rest Day</div>
-                  ) : data.workout?.planned === null ? (
-                    <div className="text-neutral-400">Scheduling not configured.</div>
                   ) : (
-                    <div className="text-neutral-300">Workout pending.</div>
+                    <div className="text-neutral-300">
+                      {data.workout?.planned ? "Workout scheduled for today." : "Workout pending."}
+                    </div>
                   )}
+                </div>
+                <div>
+                  <Link href="/workout">
+                    <Button size="sm" className="bg-emerald-600 hover:bg-emerald-500 text-white font-medium">
+                      <Dumbbell className="h-4 w-4 mr-1.5" />
+                      {data.workout?.completed ? "View Workout" : "START WORKOUT"}
+                    </Button>
+                  </Link>
                 </div>
               </CardContent>
             </Card>
