@@ -1,30 +1,82 @@
 "use client"
 
 import * as React from "react"
+import { useRouter } from "next/navigation"
+import { User, Scale, Target, Sliders, CheckCircle2, AlertCircle, ArrowRight, Save } from "lucide-react"
 import { ApiError } from "@/lib/api/client"
 import { profileApi } from "@/lib/api/profile"
+import { weightApi } from "@/lib/api/weight"
 import { Profile } from "@/lib/types"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
+import { getLocalDateString } from "@/lib/date"
 
 export default function SettingsPage() {
+  const router = useRouter()
+  const todayDate = getLocalDateString()
+
+  // Profile Form State
   const [profile, setProfile] = React.useState<Profile | null>(null)
+  const [currentWeight, setCurrentWeight] = React.useState<number | "">("")
+  const [initialWeight, setInitialWeight] = React.useState<number | null>(null)
+  const [existingWeightEntryId, setExistingWeightEntryId] = React.useState<number | null>(null)
+
+  // Page Mode State
+  const [isFirstTimeSetup, setIsFirstTimeSetup] = React.useState(false)
   const [loading, setLoading] = React.useState(true)
   const [saving, setSaving] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
-  const [success, setSuccess] = React.useState(false)
+  const [successMessage, setSuccessMessage] = React.useState<string | null>(null)
 
-  const loadProfile = React.useCallback(async () => {
+  // Load Profile & Current Weight
+  const loadData = React.useCallback(async () => {
     setLoading(true)
     setError(null)
+    setSuccessMessage(null)
+
     try {
-      const data = await profileApi.getProfile()
-      setProfile(data)
+      // 1. Fetch Profile
+      const prof = await profileApi.getProfile()
+      setProfile(prof)
+      setIsFirstTimeSetup(false)
+
+      // 2. Fetch Current Weight from today's canonical entry
+      try {
+        const canonical = await weightApi.getCanonicalWeight(todayDate)
+        if (canonical && canonical.canonical_weight_kg != null) {
+          const w = Number(canonical.canonical_weight_kg)
+          setCurrentWeight(w)
+          setInitialWeight(w)
+
+          // Fetch entries to get exact entry ID if editing
+          const entries = await weightApi.getWeightEntries(todayDate)
+          if (entries && entries.length > 0) {
+            setExistingWeightEntryId(entries[0].id)
+          }
+        }
+      } catch {
+        // If no weight for today, fetch latest raw entries
+        try {
+          const rawEntries = await weightApi.getWeightEntries()
+          if (rawEntries && rawEntries.length > 0) {
+            const latest = Number(rawEntries[0].weight_kg)
+            setCurrentWeight(latest)
+            setInitialWeight(latest)
+          } else {
+            setCurrentWeight("")
+            setInitialWeight(null)
+          }
+        } catch {
+          setCurrentWeight("")
+          setInitialWeight(null)
+        }
+      }
     } catch (err: unknown) {
       if (err instanceof ApiError && err.status === 404) {
-        // 404 -> Profile not set up yet; present unconfigured setup state
+        // Genuine 404 -> First time setup
+        setIsFirstTimeSetup(true)
         setProfile({
           id: 1,
           name: "",
@@ -33,44 +85,42 @@ export default function SettingsPage() {
           height_cm: 175,
           target_weight_kg: 70,
           activity_level: "moderately_active",
-          primary_goal: "maintenance",
-          training_days_per_week: 3,
+          primary_goal: "fat_loss",
+          training_days_per_week: 5,
           workout_preference: "mixed",
           daily_calorie_target: 2000,
           daily_protein_target_g: 150,
           daily_water_target_ml: 2500,
           display_unit: "metric",
-          created_at: "",
-          updated_at: "",
         })
+        setCurrentWeight(75)
+        setInitialWeight(null)
       } else if (err instanceof ApiError) {
-        if (err.status === 500) {
-          setError("Something went wrong while loading your profile.")
-        } else {
-          setError(err.message || "An unexpected error occurred while loading your profile.")
-        }
+        setError(err.message || `Server error (${err.status}). Could not load profile.`)
       } else {
-        setError("Unable to connect to Fitness OS. Please try again.")
+        setError(err instanceof Error ? err.message : "Unable to connect to Fitness OS backend.")
       }
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [todayDate])
 
   React.useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    loadProfile()
-  }, [loadProfile])
+    loadData()
+  }, [loadData])
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+  const handleProfileChange = (
+    e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>
+  ) => {
     if (!profile) return
     const { name, value, type } = e.target
 
     setProfile({
       ...profile,
-      [name]: type === 'number' ? Number(value) : value
+      [name]: type === "number" ? (value === "" ? "" : Number(value)) : value,
     })
-    setSuccess(false)
+    setSuccessMessage(null)
     setError(null)
   }
 
@@ -80,93 +130,262 @@ export default function SettingsPage() {
 
     setSaving(true)
     setError(null)
-    setSuccess(false)
+    setSuccessMessage(null)
 
+    // Frontend validation
+    if (!profile.name.trim()) {
+      setError("Please enter your name.")
+      setSaving(false)
+      return
+    }
+    if (!profile.date_of_birth) {
+      setError("Please select your date of birth.")
+      setSaving(false)
+      return
+    }
+    const dob = new Date(profile.date_of_birth)
+    if (isNaN(dob.getTime()) || dob >= new Date()) {
+      setError("Date of birth must be a valid date in the past.")
+      setSaving(false)
+      return
+    }
+
+    const h = Number(profile.height_cm)
+    if (isNaN(h) || h <= 50 || h >= 300) {
+      setError("Height must be between 50 cm and 300 cm.")
+      setSaving(false)
+      return
+    }
+
+    const cw = Number(currentWeight)
+    if (isNaN(cw) || cw <= 20 || cw >= 500) {
+      setError("Current weight must be between 20 kg and 500 kg.")
+      setSaving(false)
+      return
+    }
+
+    const tw = Number(profile.target_weight_kg)
+    if (isNaN(tw) || tw <= 20 || tw >= 500) {
+      setError("Target weight must be between 20 kg and 500 kg.")
+      setSaving(false)
+      return
+    }
+
+    const cal = Number(profile.daily_calorie_target)
+    if (isNaN(cal) || cal <= 0 || cal > 10000) {
+      setError("Daily calorie target must be between 1 and 10,000 kcal.")
+      setSaving(false)
+      return
+    }
+
+    const prot = Number(profile.daily_protein_target_g)
+    if (isNaN(prot) || prot <= 0 || prot > 1000) {
+      setError("Daily protein target must be between 1 and 1,000 g.")
+      setSaving(false)
+      return
+    }
+
+    const water = Number(profile.daily_water_target_ml)
+    if (isNaN(water) || water <= 0 || water > 20000) {
+      setError("Daily water target must be between 1 and 20,000 ml.")
+      setSaving(false)
+      return
+    }
+
+    const trainDays = Number(profile.training_days_per_week)
+    if (isNaN(trainDays) || trainDays < 1 || trainDays > 7) {
+      setError("Training days per week must be between 1 and 7.")
+      setSaving(false)
+      return
+    }
+
+    let profileSaved = false
+    let weightSaved = false
+    let weightErrorMsg: string | null = null
+
+    // 1. Save Profile via PUT /api/profile
     try {
-      const updated = await profileApi.updateProfile({
-        name: profile.name,
+      const updatedProfile = await profileApi.updateProfile({
+        name: profile.name.trim(),
         date_of_birth: profile.date_of_birth,
         sex: profile.sex,
-        height_cm: Number(profile.height_cm),
-        target_weight_kg: Number(profile.target_weight_kg),
+        height_cm: h,
+        target_weight_kg: tw,
         activity_level: profile.activity_level,
         primary_goal: profile.primary_goal,
-        training_days_per_week: Number(profile.training_days_per_week),
+        training_days_per_week: trainDays,
         workout_preference: profile.workout_preference,
-        daily_calorie_target: Number(profile.daily_calorie_target),
-        daily_protein_target_g: Number(profile.daily_protein_target_g),
-        daily_water_target_ml: Number(profile.daily_water_target_ml),
+        daily_calorie_target: cal,
+        daily_protein_target_g: prot,
+        daily_water_target_ml: water,
         display_unit: profile.display_unit,
       })
-      setProfile(updated)
-      setSuccess(true)
-      setTimeout(() => setSuccess(false), 3000)
+      setProfile(updatedProfile)
+      profileSaved = true
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Failed to save profile.")
-    } finally {
+      setError(err instanceof Error ? err.message : "Failed to save profile configuration.")
       setSaving(false)
+      return
+    }
+
+    // 2. Handle Current Weight (WeightEntry)
+    if (profileSaved) {
+      try {
+        // If current weight changed from initial loaded weight or first time setup
+        if (cw !== initialWeight || isFirstTimeSetup) {
+          let targetEntryId = existingWeightEntryId
+
+          // If targetEntryId is null, double-check if a weight entry exists for todayDate
+          if (targetEntryId == null) {
+            try {
+              const todayEntries = await weightApi.getWeightEntries(todayDate)
+              if (todayEntries && todayEntries.length > 0) {
+                targetEntryId = todayEntries[0].id
+                setExistingWeightEntryId(targetEntryId)
+              }
+            } catch {
+              // Ignore fetch error, proceed to create if not found
+            }
+          }
+
+          if (targetEntryId != null) {
+            // Update existing entry for today
+            await weightApi.updateWeight(targetEntryId, cw, "Logged via Settings")
+          } else {
+            // Create initial/new entry for today
+            const newWeight = await weightApi.logWeight(todayDate, cw, "Logged via Settings")
+            setExistingWeightEntryId(newWeight.id)
+          }
+          setInitialWeight(cw)
+        }
+        weightSaved = true
+      } catch (err: unknown) {
+        weightErrorMsg = err instanceof Error ? err.message : "Failed to log current weight."
+      }
+    }
+
+    setSaving(false)
+
+    if (profileSaved && weightSaved) {
+      if (isFirstTimeSetup) {
+        // Onboarding setup finished -> redirect to Today
+        router.push("/today")
+      } else {
+        setSuccessMessage("SETTINGS SAVED")
+        setTimeout(() => setSuccessMessage(null), 4000)
+      }
+    } else if (profileSaved && !weightSaved) {
+      setError(`Profile settings saved, but current weight update failed: ${weightErrorMsg}`)
     }
   }
 
   if (loading) {
     return (
-      <div className="space-y-4">
-        <Skeleton className="h-10 w-1/4" />
-        <Skeleton className="h-96 w-full" />
+      <div className="space-y-4 max-w-4xl mx-auto">
+        <Skeleton className="h-10 w-1/3 rounded-lg" />
+        <Skeleton className="h-64 w-full rounded-xl" />
+        <Skeleton className="h-64 w-full rounded-xl" />
       </div>
     )
   }
 
   if (error && !profile) {
     return (
-      <div className="flex flex-col items-center justify-center h-64 space-y-4">
-        <p className="text-red-400 text-center max-w-md">{error}</p>
-        <Button onClick={loadProfile}>Retry</Button>
+      <div className="flex flex-col items-center justify-center h-64 space-y-4 max-w-md mx-auto text-center">
+        <AlertCircle className="h-10 w-10 text-red-400" />
+        <p className="text-red-300 text-sm font-medium">{error}</p>
+        <Button onClick={loadData} className="bg-neutral-800 hover:bg-neutral-700 text-white">
+          Retry
+        </Button>
       </div>
     )
   }
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-500">
-      <h1 className="text-2xl font-bold tracking-tight">Settings</h1>
+    <div className="space-y-6 max-w-4xl mx-auto pb-12 animate-in fade-in duration-500">
+      
+      {/* HEADER */}
+      <div className="pb-3 border-b border-neutral-800">
+        {isFirstTimeSetup ? (
+          <div>
+            <span className="text-xs font-bold text-indigo-400 uppercase tracking-widest block mb-1">FITNESS OS</span>
+            <h1 className="text-2xl font-bold tracking-tight text-white">SET UP YOUR PROFILE</h1>
+            <p className="text-xs text-neutral-400 mt-1">
+              Configure your essential targets to get started in under 2 minutes.
+            </p>
+          </div>
+        ) : (
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight text-white">SETTINGS</h1>
+            <p className="text-xs text-neutral-400 mt-0.5">
+              Manage personal details, body goals, daily targets & preferences
+            </p>
+          </div>
+        )}
+      </div>
 
-      <form onSubmit={handleSave}>
-        <Card>
-          <CardHeader>
-            <CardTitle>Profile Configuration</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-6">
+      {/* ERROR & SUCCESS MESSAGES */}
+      {error && (
+        <div className="flex items-center justify-between bg-red-950/50 border border-red-800 text-red-300 px-4 py-3 rounded-lg text-sm">
+          <div className="flex items-center gap-2">
+            <AlertCircle className="h-4 w-4 shrink-0 text-red-400" />
+            <span>{error}</span>
+          </div>
+          <button type="button" onClick={() => setError(null)} className="text-xs text-neutral-400 hover:text-white">
+            Dismiss
+          </button>
+        </div>
+      )}
 
-            {error && (
-              <div className="p-3 bg-red-900/30 border border-red-800 text-red-200 text-sm rounded-md flex justify-between items-center">
-                <span>{error}</span>
-                <button type="button" onClick={() => setError(null)} className="text-xs text-neutral-400 hover:text-white">Dismiss</button>
+      {successMessage && (
+        <div className="flex items-center gap-2 bg-emerald-950/50 border border-emerald-800 text-emerald-300 px-4 py-3 rounded-lg text-sm font-medium animate-in fade-in">
+          <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
+          <span>✓ {successMessage}</span>
+        </div>
+      )}
+
+      <form onSubmit={handleSave} className="space-y-6">
+        
+        {/* SECTION 1: PROFILE */}
+        <Card className="bg-neutral-900 border-neutral-800 shadow-md">
+          <CardContent className="p-5 space-y-4">
+            <div className="flex items-center gap-2 text-indigo-400 font-semibold text-base pb-2 border-b border-neutral-800">
+              <User className="h-5 w-5" />
+              <span>PROFILE DETAILS</span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-neutral-300 block">Name *</label>
+                <Input
+                  name="name"
+                  placeholder="John Doe"
+                  value={profile?.name || ""}
+                  onChange={handleProfileChange}
+                  required
+                  className="bg-neutral-950 border-neutral-800 text-white"
+                />
               </div>
-            )}
 
-            {success && (
-              <div className="p-3 bg-green-900/30 border border-green-800 text-green-200 text-sm rounded-md">
-                Profile updated successfully.
-              </div>
-            )}
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <label className="text-sm font-medium text-neutral-400">Name</label>
-                <Input name="name" value={profile?.name || ""} onChange={handleChange} required />
-              </div>
-              <div className="space-y-2">
-                <label className="text-sm font-medium text-neutral-400">Date of Birth</label>
-                <Input type="date" name="date_of_birth" value={profile?.date_of_birth || ""} onChange={handleChange} required />
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-neutral-300 block">Date of Birth *</label>
+                <Input
+                  type="date"
+                  name="date_of_birth"
+                  value={profile?.date_of_birth || ""}
+                  onChange={handleProfileChange}
+                  required
+                  className="bg-neutral-950 border-neutral-800 text-white"
+                />
               </div>
 
-              <div className="space-y-2">
-                <label className="text-sm font-medium text-neutral-400">Sex</label>
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-neutral-300 block">Sex *</label>
                 <select
                   name="sex"
-                  className="w-full bg-neutral-900 border border-neutral-700 rounded-md p-2 text-white text-sm"
                   value={profile?.sex || "male"}
-                  onChange={handleChange}
+                  onChange={handleProfileChange}
+                  className="w-full bg-neutral-950 border border-neutral-800 rounded-md h-10 px-3 text-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-600"
                 >
                   <option value="male">Male</option>
                   <option value="female">Female</option>
@@ -174,22 +393,161 @@ export default function SettingsPage() {
                 </select>
               </div>
 
-              <div className="space-y-2">
-                <label className="text-sm font-medium text-neutral-400">Height (cm)</label>
-                <Input type="number" step="0.1" name="height_cm" value={profile?.height_cm || ""} onChange={handleChange} required />
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-neutral-300 block">Height (cm) *</label>
+                <Input
+                  type="number"
+                  step="0.1"
+                  min={50}
+                  max={300}
+                  name="height_cm"
+                  placeholder="175"
+                  value={profile?.height_cm || ""}
+                  onChange={handleProfileChange}
+                  required
+                  className="bg-neutral-950 border-neutral-800 text-white"
+                />
               </div>
-              <div className="space-y-2">
-                <label className="text-sm font-medium text-neutral-400">Target Weight (kg)</label>
-                <Input type="number" step="0.1" name="target_weight_kg" value={profile?.target_weight_kg || ""} onChange={handleChange} required />
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* SECTION 2: BODY & GOALS */}
+        <Card className="bg-neutral-900 border-neutral-800 shadow-md">
+          <CardContent className="p-5 space-y-4">
+            <div className="flex items-center gap-2 text-emerald-400 font-semibold text-base pb-2 border-b border-neutral-800">
+              <Scale className="h-5 w-5" />
+              <span>BODY & GOALS</span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-neutral-300 block">Current Weight (kg) *</label>
+                <Input
+                  type="number"
+                  step="0.1"
+                  min={20}
+                  max={500}
+                  placeholder="75.0"
+                  value={currentWeight}
+                  onChange={(e) => {
+                    setCurrentWeight(e.target.value === "" ? "" : Number(e.target.value))
+                    setSuccessMessage(null)
+                    setError(null)
+                  }}
+                  required
+                  className="bg-neutral-950 border-neutral-800 text-white font-semibold text-emerald-200"
+                />
+                <span className="text-[10px] text-neutral-500 block">Saved to WeightEntry (single source of truth)</span>
               </div>
 
-              <div className="space-y-2">
-                <label className="text-sm font-medium text-neutral-400">Activity Level</label>
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-neutral-300 block">Target Weight (kg) *</label>
+                <Input
+                  type="number"
+                  step="0.1"
+                  min={20}
+                  max={500}
+                  name="target_weight_kg"
+                  placeholder="70.0"
+                  value={profile?.target_weight_kg || ""}
+                  onChange={handleProfileChange}
+                  required
+                  className="bg-neutral-950 border-neutral-800 text-white"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-neutral-300 block">Primary Goal *</label>
+                <select
+                  name="primary_goal"
+                  value={profile?.primary_goal || "fat_loss"}
+                  onChange={handleProfileChange}
+                  className="w-full bg-neutral-950 border border-neutral-800 rounded-md h-10 px-3 text-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-600"
+                >
+                  <option value="fat_loss">Fat Loss</option>
+                  <option value="muscle_gain">Muscle Gain</option>
+                  <option value="body_recomposition">Body Recomposition</option>
+                  <option value="maintenance">Maintenance</option>
+                </select>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* SECTION 3: DAILY TARGETS */}
+        <Card className="bg-neutral-900 border-neutral-800 shadow-md">
+          <CardContent className="p-5 space-y-4">
+            <div className="flex items-center gap-2 text-orange-400 font-semibold text-base pb-2 border-b border-neutral-800">
+              <Target className="h-5 w-5" />
+              <span>DAILY TARGETS</span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-neutral-300 block">Daily Calories (kcal) *</label>
+                <Input
+                  type="number"
+                  min={1}
+                  max={10000}
+                  name="daily_calorie_target"
+                  placeholder="2000"
+                  value={profile?.daily_calorie_target || ""}
+                  onChange={handleProfileChange}
+                  required
+                  className="bg-neutral-950 border-neutral-800 text-white"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-neutral-300 block">Protein Target (g) *</label>
+                <Input
+                  type="number"
+                  min={1}
+                  max={1000}
+                  name="daily_protein_target_g"
+                  placeholder="150"
+                  value={profile?.daily_protein_target_g || ""}
+                  onChange={handleProfileChange}
+                  required
+                  className="bg-neutral-950 border-neutral-800 text-white"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-neutral-300 block">Water Target (ml) *</label>
+                <Input
+                  type="number"
+                  min={1}
+                  max={20000}
+                  name="daily_water_target_ml"
+                  placeholder="2500"
+                  value={profile?.daily_water_target_ml || ""}
+                  onChange={handleProfileChange}
+                  required
+                  className="bg-neutral-950 border-neutral-800 text-white"
+                />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* SECTION 4: PREFERENCES */}
+        <Card className="bg-neutral-900 border-neutral-800 shadow-md">
+          <CardContent className="p-5 space-y-4">
+            <div className="flex items-center gap-2 text-teal-400 font-semibold text-base pb-2 border-b border-neutral-800">
+              <Sliders className="h-5 w-5" />
+              <span>PREFERENCES</span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-neutral-300 block">Activity Level</label>
                 <select
                   name="activity_level"
-                  className="w-full bg-neutral-900 border border-neutral-700 rounded-md p-2 text-white text-sm"
                   value={profile?.activity_level || "moderately_active"}
-                  onChange={handleChange}
+                  onChange={handleProfileChange}
+                  className="w-full bg-neutral-950 border border-neutral-800 rounded-md h-10 px-3 text-white text-xs focus:outline-none focus:ring-2 focus:ring-indigo-600"
                 >
                   <option value="sedentary">Sedentary</option>
                   <option value="lightly_active">Lightly Active</option>
@@ -199,46 +557,28 @@ export default function SettingsPage() {
                 </select>
               </div>
 
-              <div className="space-y-2">
-                <label className="text-sm font-medium text-neutral-400">Primary Goal</label>
-                <select
-                  name="primary_goal"
-                  className="w-full bg-neutral-900 border border-neutral-700 rounded-md p-2 text-white text-sm"
-                  value={profile?.primary_goal || "fat_loss"}
-                  onChange={handleChange}
-                >
-                  <option value="fat_loss">Fat Loss</option>
-                  <option value="muscle_gain">Muscle Gain</option>
-                  <option value="body_recomposition">Body Recomposition</option>
-                  <option value="maintenance">Maintenance</option>
-                </select>
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-neutral-300 block">Training Days / Week</label>
+                <Input
+                  type="number"
+                  min={1}
+                  max={7}
+                  name="training_days_per_week"
+                  placeholder="5"
+                  value={profile?.training_days_per_week || 5}
+                  onChange={handleProfileChange}
+                  required
+                  className="bg-neutral-950 border-neutral-800 text-white text-xs"
+                />
               </div>
 
-              <div className="space-y-2">
-                <label className="text-sm font-medium text-neutral-400">Daily Calorie Target</label>
-                <Input type="number" name="daily_calorie_target" value={profile?.daily_calorie_target || ""} onChange={handleChange} required />
-              </div>
-              <div className="space-y-2">
-                <label className="text-sm font-medium text-neutral-400">Daily Protein Target (g)</label>
-                <Input type="number" name="daily_protein_target_g" value={profile?.daily_protein_target_g || ""} onChange={handleChange} required />
-              </div>
-
-              <div className="space-y-2">
-                <label className="text-sm font-medium text-neutral-400">Daily Water Target (ml)</label>
-                <Input type="number" name="daily_water_target_ml" value={profile?.daily_water_target_ml || ""} onChange={handleChange} required />
-              </div>
-              <div className="space-y-2">
-                <label className="text-sm font-medium text-neutral-400">Training Days/Week</label>
-                <Input type="number" name="training_days_per_week" value={profile?.training_days_per_week || ""} onChange={handleChange} required />
-              </div>
-
-              <div className="space-y-2">
-                <label className="text-sm font-medium text-neutral-400">Workout Preference</label>
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-neutral-300 block">Workout Preference</label>
                 <select
                   name="workout_preference"
-                  className="w-full bg-neutral-900 border border-neutral-700 rounded-md p-2 text-white text-sm"
                   value={profile?.workout_preference || "mixed"}
-                  onChange={handleChange}
+                  onChange={handleProfileChange}
+                  className="w-full bg-neutral-950 border border-neutral-800 rounded-md h-10 px-3 text-white text-xs focus:outline-none focus:ring-2 focus:ring-indigo-600"
                 >
                   <option value="bodyweight">Bodyweight</option>
                   <option value="weights">Weights</option>
@@ -246,29 +586,46 @@ export default function SettingsPage() {
                 </select>
               </div>
 
-              <div className="space-y-2">
-                <label className="text-sm font-medium text-neutral-400">Display Unit</label>
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-neutral-300 block">Display Unit</label>
                 <select
                   name="display_unit"
-                  className="w-full bg-neutral-900 border border-neutral-700 rounded-md p-2 text-white text-sm"
                   value={profile?.display_unit || "metric"}
-                  onChange={handleChange}
+                  onChange={handleProfileChange}
+                  className="w-full bg-neutral-950 border border-neutral-800 rounded-md h-10 px-3 text-white text-xs focus:outline-none focus:ring-2 focus:ring-indigo-600"
                 >
                   <option value="metric">Metric (kg, cm)</option>
                   <option value="imperial">Imperial (lbs, in)</option>
                 </select>
               </div>
             </div>
-
-            <div className="pt-4 border-t border-neutral-800 flex justify-end">
-              <Button type="submit" disabled={saving}>
-                {saving ? "Saving..." : "Save Profile"}
-              </Button>
-            </div>
           </CardContent>
         </Card>
+
+        {/* SUBMIT ACTION */}
+        <div className="flex justify-end pt-2">
+          {isFirstTimeSetup ? (
+            <Button
+              type="submit"
+              disabled={saving}
+              className="bg-indigo-600 hover:bg-indigo-500 text-white font-bold h-12 px-8 text-base shadow-lg shadow-indigo-950/60"
+            >
+              {saving ? "SAVING..." : "SAVE & CONTINUE"}
+              <ArrowRight className="h-5 w-5 ml-2" />
+            </Button>
+          ) : (
+            <Button
+              type="submit"
+              disabled={saving}
+              className="bg-indigo-600 hover:bg-indigo-500 text-white font-bold h-11 px-6 shadow-md shadow-indigo-950/50"
+            >
+              <Save className="h-4 w-4 mr-2" />
+              {saving ? "SAVING..." : "SAVE CHANGES"}
+            </Button>
+          )}
+        </div>
+
       </form>
     </div>
   )
 }
-

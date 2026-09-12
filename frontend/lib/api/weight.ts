@@ -1,0 +1,32 @@
+import { api } from './client';
+
+export interface CanonicalWeightResponse {
+  date: string;
+  canonical_weight_kg: number;
+  entry_count: number;
+}
+
+export interface WeightEntryResponse {
+  id: number;
+  date: string;
+  weight_kg: number;
+  logged_at: string;
+  notes: string | null;
+}
+
+export const weightApi = {
+  getCanonicalWeight: (date: string) =>
+    api.get<CanonicalWeightResponse>('/api/weight/daily', { params: { date } }),
+
+  getWeightEntries: (date?: string) => {
+    const params: Record<string, string> = {};
+    if (date) params.date = date;
+    return api.get<WeightEntryResponse[]>('/api/weight', { params });
+  },
+
+  logWeight: (date: string, weight_kg: number, notes?: string) =>
+    api.post<WeightEntryResponse>('/api/weight', { date, weight_kg, notes }),
+
+  updateWeight: (id: number, weight_kg: number, notes?: string) =>
+    api.put<WeightEntryResponse>(`/api/weight/${id}`, { weight_kg, notes }),
+};
