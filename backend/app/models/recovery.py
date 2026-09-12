@@ -8,7 +8,7 @@ Also serves as the daily notes anchor (absorbs the removed daily_log.notes use c
 """
 import datetime
 
-from sqlalchemy import CheckConstraint, DateTime, Index, Integer, SmallInteger, Text, UniqueConstraint, func
+from sqlalchemy import CheckConstraint, Date, DateTime, Index, Integer, SmallInteger, Text, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
@@ -38,7 +38,7 @@ class RecoveryLog(Base):
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    date: Mapped[datetime.date] = mapped_column(DateTime(timezone=False), nullable=False)
+    date: Mapped[datetime.date] = mapped_column(Date, nullable=False)
     sleep_duration_minutes: Mapped[int | None] = mapped_column(SmallInteger, nullable=True)
     sleep_quality: Mapped[int | None] = mapped_column(SmallInteger, nullable=True)
     energy_score: Mapped[int | None] = mapped_column(SmallInteger, nullable=True)

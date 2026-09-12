@@ -25,7 +25,12 @@ from app.routers import today as today_router
 from app.routers import analytics as analytics_router
 
 
+from app.database import Base, engine
+
+
 def create_app() -> FastAPI:
+    Base.metadata.create_all(bind=engine)
+
     app = FastAPI(
         title=settings.APP_TITLE,
         version=settings.APP_VERSION,

@@ -101,6 +101,31 @@ export interface RecoveryResponse {
   logged_at: string;
 }
 
+export interface RecoveryUpsert {
+  sleep_duration_minutes?: number | null;
+  sleep_quality?: number | null;
+  energy_score?: number | null;
+  soreness_score?: number | null;
+  stress_score?: number | null;
+  mood_score?: number | null;
+  notes?: string | null;
+}
+
+export interface WaterLogResponse {
+  id: number;
+  date: string;
+  amount_ml: number;
+  logged_at: string;
+}
+
+export interface WaterDailyResponse {
+  date: string;
+  total_water_ml: number;
+  entry_count: number;
+  daily_water_target_ml: number | null;
+  remaining_water_ml: number | null;
+}
+
 export interface ActivityResponse {
   id: number;
   date: string;

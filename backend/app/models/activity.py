@@ -7,7 +7,7 @@ Tables:
 """
 import datetime
 
-from sqlalchemy import CheckConstraint, DateTime, Index, Integer, SmallInteger, String, UniqueConstraint, func
+from sqlalchemy import CheckConstraint, Date, DateTime, Index, Integer, SmallInteger, String, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
@@ -27,7 +27,7 @@ class WaterLog(Base):
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    date: Mapped[datetime.date] = mapped_column(DateTime(timezone=False), nullable=False)
+    date: Mapped[datetime.date] = mapped_column(Date, nullable=False)
     amount_ml: Mapped[int] = mapped_column(SmallInteger, nullable=False)
     logged_at: Mapped[datetime.datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
@@ -51,7 +51,7 @@ class ActivityLog(Base):
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    date: Mapped[datetime.date] = mapped_column(DateTime(timezone=False), nullable=False)
+    date: Mapped[datetime.date] = mapped_column(Date, nullable=False)
     steps: Mapped[int | None] = mapped_column(Integer, nullable=True)
     active_minutes: Mapped[int | None] = mapped_column(SmallInteger, nullable=True)
     # Data source for future integrations (e.g. healthkit, garmin).

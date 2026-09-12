@@ -22,17 +22,16 @@ class Settings(BaseSettings):
     # ------------------------------------------------------------------
     # Database
     # ------------------------------------------------------------------
-    DATABASE_URL: str
+    DATABASE_URL: str = "sqlite:///./fitness_os.db"
 
     @field_validator("DATABASE_URL")
     @classmethod
     def database_url_must_be_postgres(cls, v: str) -> str:
         if v.startswith("postgres://"):
             v = "postgresql://" + v[len("postgres://"):]
-        if not v.startswith("postgresql"):
+        if not (v.startswith("postgresql") or v.startswith("sqlite")):
             raise ValueError(
-                "DATABASE_URL must be a PostgreSQL connection string "
-                "(starts with 'postgresql://' or 'postgresql+psycopg2://')"
+                "DATABASE_URL must be a PostgreSQL or SQLite connection string"
             )
         return v
 

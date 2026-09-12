@@ -228,23 +228,41 @@ export default function TodayPage() {
             {/* RECOVERY */}
             <Card>
               <CardContent className="p-4 flex flex-col h-full justify-between">
-                <div className="flex items-center gap-2 text-indigo-400 mb-4">
-                  <Moon className="h-4 w-4" />
-                  <span className="text-sm font-medium">Recovery</span>
+                <div className="flex items-center justify-between mb-4">
+                  <div className="flex items-center gap-2 text-indigo-400">
+                    <Moon className="h-4 w-4" />
+                    <span className="text-sm font-medium">Recovery</span>
+                  </div>
+                  <Link href="/recovery">
+                    <Button variant="ghost" size="sm" className="h-6 px-2 text-xs text-indigo-400 hover:text-indigo-300 hover:bg-indigo-950/40">
+                      View Recovery &rarr;
+                    </Button>
+                  </Link>
                 </div>
                 {data.recovery ? (
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-3 gap-2">
                     <div>
                       <div className="text-xs text-neutral-400">Sleep</div>
-                      <div className="font-bold">{data.recovery.sleep_duration_minutes ? `${Math.floor(data.recovery.sleep_duration_minutes / 60)}h ${data.recovery.sleep_duration_minutes % 60}m` : '-'}</div>
+                      <div className="font-bold text-sm">{data.recovery.sleep_duration_minutes ? `${Math.floor(data.recovery.sleep_duration_minutes / 60)}h ${data.recovery.sleep_duration_minutes % 60}m` : '-'}</div>
                     </div>
                     <div>
                       <div className="text-xs text-neutral-400">Quality</div>
-                      <div className="font-bold">{data.recovery.sleep_quality ? `${data.recovery.sleep_quality}/5` : '-'}</div>
+                      <div className="font-bold text-sm">{data.recovery.sleep_quality ? `${data.recovery.sleep_quality}/5` : '-'}</div>
+                    </div>
+                    <div>
+                      <div className="text-xs text-neutral-400">Energy</div>
+                      <div className="font-bold text-sm">{data.recovery.energy_score ? `${data.recovery.energy_score}/10` : '-'}</div>
                     </div>
                   </div>
                 ) : (
-                  <div className="text-neutral-500 text-sm italic">No recovery logged today.</div>
+                  <div className="flex items-center justify-between">
+                    <div className="text-neutral-500 text-sm italic">No recovery logged.</div>
+                    <Link href="/recovery">
+                      <Button size="sm" variant="secondary" className="h-7 text-xs bg-indigo-950 text-indigo-300 border border-indigo-800 hover:bg-indigo-900">
+                        Log Recovery
+                      </Button>
+                    </Link>
+                  </div>
                 )}
               </CardContent>
             </Card>

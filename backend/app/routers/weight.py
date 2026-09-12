@@ -100,22 +100,20 @@ def get_weight_history(
 
     # In PostgreSQL, we can use DISTINCT ON to easily grab the first reading per day
     # Or we can do a subquery grouping. DISTINCT ON is cleanest in Postgres.
+    subq = select(WeightEntry.date, func.min(WeightEntry.logged_at).label("min_logged")).group_by(WeightEntry.date)
+    if start_date:
+        subq = subq.where(WeightEntry.date >= start_date)
+    if end_date:
+        subq = subq.where(WeightEntry.date <= end_date)
+    subq_aliased = subq.subquery()
+
     stmt = (
         select(WeightEntry)
-        .distinct(WeightEntry.date)
-        .order_by(WeightEntry.date.desc(), WeightEntry.logged_at.asc())
+        .join(subq_aliased, (WeightEntry.date == subq_aliased.c.date) & (WeightEntry.logged_at == subq_aliased.c.min_logged))
+        .order_by(WeightEntry.date.asc())
     )
 
-    if start_date:
-        stmt = stmt.where(WeightEntry.date >= start_date)
-    if end_date:
-        stmt = stmt.where(WeightEntry.date <= end_date)
-
     entries = db.execute(stmt).scalars().all()
-    
-    # DISTINCT ON orders by date DESC.
-    # Usually history is expected chronologically (ASC), so we'll reverse in Python.
-    entries.reverse()
 
     return [
         DailyWeightHistoryResponse(

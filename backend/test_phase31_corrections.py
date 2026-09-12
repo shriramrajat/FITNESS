@@ -52,6 +52,8 @@ def _create_session(date_iso: str, started_at: str = None) -> int:
     return r.json()["id"]
 
 
+from types import SimpleNamespace
+
 def _get_exercises():
     with SessionLocal() as db:
         exs = {}
@@ -59,7 +61,12 @@ def _get_exercises():
             ex = db.execute(
                 select(Exercise).where(Exercise.exercise_type == et, Exercise.is_archived == False)  # noqa: E712
             ).scalars().first()
-            exs[et] = ex
+            if not ex:
+                ex = Exercise(name=f"Test {et.title()} Ex", exercise_type=et)
+                db.add(ex)
+                db.commit()
+                db.refresh(ex)
+            exs[et] = SimpleNamespace(id=ex.id, exercise_type=ex.exercise_type)
         return exs
 
 

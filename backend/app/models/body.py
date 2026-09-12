@@ -8,7 +8,7 @@ Tables:
 import datetime
 from decimal import Decimal
 
-from sqlalchemy import CheckConstraint, DateTime, Index, Integer, Numeric, Text, func
+from sqlalchemy import CheckConstraint, Date, DateTime, Index, Integer, Numeric, Text, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
@@ -37,7 +37,7 @@ class WeightEntry(Base):
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    date: Mapped[datetime.date] = mapped_column(DateTime(timezone=False), nullable=False)
+    date: Mapped[datetime.date] = mapped_column(Date, nullable=False)
     weight_kg: Mapped[Decimal] = mapped_column(Numeric(5, 2), nullable=False)
     logged_at: Mapped[datetime.datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
@@ -63,7 +63,7 @@ class BodyMeasurement(Base):
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    date: Mapped[datetime.date] = mapped_column(DateTime(timezone=False), nullable=False)
+    date: Mapped[datetime.date] = mapped_column(Date, nullable=False)
     waist_cm: Mapped[Decimal | None] = mapped_column(Numeric(5, 1), nullable=True)
     chest_cm: Mapped[Decimal | None] = mapped_column(Numeric(5, 1), nullable=True)
     hips_cm: Mapped[Decimal | None] = mapped_column(Numeric(5, 1), nullable=True)

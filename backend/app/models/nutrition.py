@@ -15,6 +15,7 @@ from sqlalchemy import (
     BigInteger,
     Boolean,
     CheckConstraint,
+    Date,
     DateTime,
     ForeignKey,
     Index,
@@ -90,7 +91,7 @@ class Meal(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     # Client-supplied local calendar date.
-    date: Mapped[datetime.date] = mapped_column(DateTime(timezone=False), nullable=False)
+    date: Mapped[datetime.date] = mapped_column(Date, nullable=False)
     meal_type: Mapped[str] = mapped_column(String(20), nullable=False)
     name: Mapped[str | None] = mapped_column(String(100), nullable=True)
     logged_at: Mapped[datetime.datetime] = mapped_column(
@@ -126,7 +127,7 @@ class MealItem(Base):
         Index("ix_meal_item_meal_id", "meal_id"),
     )
 
-    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     # CASCADE: meal deleted → all its items are deleted.
     meal_id: Mapped[int] = mapped_column(
         Integer, ForeignKey("meal.id", ondelete="CASCADE"), nullable=False

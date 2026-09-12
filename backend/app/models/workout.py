@@ -17,6 +17,7 @@ from sqlalchemy import (
     BigInteger,
     Boolean,
     CheckConstraint,
+    Date,
     DateTime,
     ForeignKey,
     Index,
@@ -169,8 +170,7 @@ class WorkoutSession(Base):
     )
     name: Mapped[str | None] = mapped_column(String(100), nullable=True)
     # Client-supplied local calendar date (DATE semantics, no timezone).
-    # Stored as DateTime(timezone=False) to map to PostgreSQL DATE via Alembic.
-    date: Mapped[datetime.date] = mapped_column(DateTime(timezone=False), nullable=False)
+    date: Mapped[datetime.date] = mapped_column(Date, nullable=False)
     started_at: Mapped[datetime.datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     # NULL while session is in-progress.
     ended_at: Mapped[datetime.datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -185,12 +185,13 @@ class WorkoutSession(Base):
     )
 
     def __repr__(self) -> str:
-        return f"<WorkoutSession date={self.date}>"
+        return f"<WorkoutSession id={self.id} date={self.date}>"
 
 
 class WorkoutSet(Base):
     """
-    Atomic unit of a workout.  Every individual set logged is one row.
+    Individual set log — append-only.
+    Every set logged is one row.
 
     weight_kg semantics:
       NULL  = no added load (pure bodyweight or timed)
@@ -220,8 +221,7 @@ class WorkoutSet(Base):
         Index("ix_workout_set_exercise_logged", "exercise_id", "logged_at"),
     )
 
-    # BIGINT: this table grows fastest (~10 sets/day × 365 days × years).
-    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     # CASCADE: deleting a session removes all its sets.
     session_id: Mapped[int] = mapped_column(
         Integer, ForeignKey("workout_session.id", ondelete="CASCADE"), nullable=False

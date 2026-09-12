@@ -48,6 +48,8 @@ def _to_response(rec: RecoveryLog) -> RecoveryResponse:
 
 # ─────────────────────────────────────────────────────────────────────────────
 
+from sqlalchemy import func, select
+
 @router.put("/{date}", response_model=RecoveryResponse)
 def upsert_recovery(date: str, payload: RecoveryUpsert, response: Response, db: Session = Depends(get_db)):
     target_date = _parse_date(date)

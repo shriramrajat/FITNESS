@@ -1,4 +1,4 @@
-﻿"""
+"""
 SQLAlchemy 2.x database setup.
 
 Provides:
@@ -21,10 +21,12 @@ from app.config import settings
 # ---------------------------------------------------------------------------
 # pool_pre_ping=True makes SQLAlchemy test connections before handing them
 # out from the pool — recovers gracefully from dropped DB connections.
+connect_args = {"check_same_thread": False} if settings.DATABASE_URL.startswith("sqlite") else {}
+
 engine = create_engine(
     settings.DATABASE_URL,
+    connect_args=connect_args,
     pool_pre_ping=True,
-    # echo=True  # Uncomment for SQL query logging during development
 )
 
 
