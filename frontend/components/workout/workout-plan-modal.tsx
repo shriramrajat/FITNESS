@@ -57,21 +57,14 @@ export function WorkoutPlanModal({
     setShowDeleteConfirm(false)
 
     if (plan) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
       setName(plan.name)
-      // eslint-disable-next-line react-hooks/set-state-in-effect
       setDescription(plan.description || "")
-      // eslint-disable-next-line react-hooks/set-state-in-effect
       setCurrentPlan(plan)
       loadPlanExercises(plan.id)
     } else {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
       setName("")
-      // eslint-disable-next-line react-hooks/set-state-in-effect
       setDescription("")
-      // eslint-disable-next-line react-hooks/set-state-in-effect
       setCurrentPlan(null)
-      // eslint-disable-next-line react-hooks/set-state-in-effect
       setPlanExercises([])
     }
   }, [isOpen, plan, loadPlanExercises])

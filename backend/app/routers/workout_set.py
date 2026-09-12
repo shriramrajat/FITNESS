@@ -173,8 +173,20 @@ def delete_workout_set(set_id: int, db: Session = Depends(get_db)):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Workout set not found")
 
     ex_id = ws.exercise_id
+    session_id = ws.session_id
     db.delete(ws)
-    db.flush()  # delete first, then rebuild PRs without the deleted set
+    db.flush()  # delete first
+
+    # Renumber remaining sets for this exercise in this session to remain sequential (1, 2, ..., N)
+    remaining_sets = db.execute(
+        select(WorkoutSet)
+        .where(WorkoutSet.session_id == session_id, WorkoutSet.exercise_id == ex_id)
+        .order_by(WorkoutSet.set_number.asc(), WorkoutSet.id.asc())
+    ).scalars().all()
+
+    for idx, s in enumerate(remaining_sets, start=1):
+        s.set_number = idx
 
     rebuild_prs_for_exercise(db, ex_id)
-    db.commit()  # single commit: deletion + PR rebuild
+    db.commit()  # single commit: deletion + renumbering + PR rebuild
+

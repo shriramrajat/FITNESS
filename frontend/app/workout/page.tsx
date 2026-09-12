@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { useSearchParams } from "next/navigation"
 import {
   workoutApi,
   WorkoutPlan,
@@ -38,7 +39,11 @@ import {
 
 const ACTIVE_SESSION_STORAGE_KEY = "fitness_os_active_session_id"
 
-export default function WorkoutPage() {
+function WorkoutContent() {
+  const searchParams = useSearchParams()
+  const queryPlanIdStr = searchParams ? searchParams.get("plan_id") : null
+  const queryPlanId = queryPlanIdStr ? Number(queryPlanIdStr) : null
+
   const [date] = React.useState(getLocalDateString())
   const [plans, setPlans] = React.useState<WorkoutPlan[]>([])
   const [exercises, setExercises] = React.useState<Exercise[]>([])
@@ -65,7 +70,8 @@ export default function WorkoutPage() {
     session: WorkoutSession
     durationSeconds: number
     totalSets: number
-    totalVolumeKg: number
+    exercisesCompletedCount: number
+    weightedVolumeKg: number
   } | null>(null)
 
   // Form input state for logging sets
@@ -99,26 +105,36 @@ export default function WorkoutPage() {
       setExercises(eList)
       setSessions(sList)
 
-      if (pList.length > 0 && !selectedPlanId) {
-        setSelectedPlanId(pList[0].id)
+      // Handle plan query param selection or default plan selection
+      if (pList.length > 0) {
+        if (queryPlanId && pList.some(p => p.id === queryPlanId)) {
+          setSelectedPlanId(queryPlanId)
+        } else if (!selectedPlanId || !pList.some(p => p.id === selectedPlanId)) {
+          setSelectedPlanId(pList[0].id)
+        }
       }
 
       // Check active session from storage or session list
+      // DATE SAFETY: Only restore if session exists, ended_at is null AND session.date === date (current local date)
       const storedSessionIdStr = typeof window !== "undefined" ? localStorage.getItem(ACTIVE_SESSION_STORAGE_KEY) : null
       const storedSessionId = storedSessionIdStr ? Number(storedSessionIdStr) : null
 
-      let currentActive: WorkoutSession | undefined = sList.find(s => !s.ended_at)
+      let currentActive: WorkoutSession | undefined = sList.find(s => !s.ended_at && s.date === date)
 
       if (!currentActive && storedSessionId) {
         try {
           const s = await workoutApi.getSession(storedSessionId)
-          if (s && !s.ended_at) {
+          if (s && !s.ended_at && s.date === date) {
             currentActive = s
           } else {
-            localStorage.removeItem(ACTIVE_SESSION_STORAGE_KEY)
+            if (typeof window !== "undefined") {
+              localStorage.removeItem(ACTIVE_SESSION_STORAGE_KEY)
+            }
           }
         } catch {
-          localStorage.removeItem(ACTIVE_SESSION_STORAGE_KEY)
+          if (typeof window !== "undefined") {
+            localStorage.removeItem(ACTIVE_SESSION_STORAGE_KEY)
+          }
         }
       }
 
@@ -152,7 +168,7 @@ export default function WorkoutPage() {
     } finally {
       setLoading(false)
     }
-  }, [date, selectedPlanId])
+  }, [date, queryPlanId, selectedPlanId])
 
   React.useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -200,6 +216,7 @@ export default function WorkoutPage() {
   React.useEffect(() => {
     if (currentPlanEx) {
       if (currentPlanEx.target_reps !== null && currentPlanEx.target_reps !== undefined) {
+        // eslint-disable-next-line react-hooks/set-state-in-effect
         setReps(currentPlanEx.target_reps)
       }
       if (currentPlanEx.target_weight_kg !== null && currentPlanEx.target_weight_kg !== undefined) {
@@ -252,14 +269,22 @@ export default function WorkoutPage() {
         localStorage.removeItem(ACTIVE_SESSION_STORAGE_KEY)
       }
 
-      // Calculate total volume
-      const totalVol = sessionSets.reduce((sum, s) => sum + ((s.weight_kg || 0) * (s.reps || 0)), 0)
+      // Calculate weighted volume (only where meaningful: weight_kg > 0 and reps > 0)
+      const weightedVol = sessionSets.reduce((sum, s) => {
+        if (s.weight_kg && s.weight_kg > 0 && s.reps && s.reps > 0) {
+          return sum + (s.weight_kg * s.reps)
+        }
+        return sum
+      }, 0)
+
+      const uniqueExCount = new Set(sessionSets.map(s => s.exercise_id)).size
 
       setFinishedSummary({
         session: finished,
         durationSeconds: elapsedSeconds,
         totalSets: sessionSets.length,
-        totalVolumeKg: Math.round(totalVol * 10) / 10,
+        exercisesCompletedCount: uniqueExCount,
+        weightedVolumeKg: Math.round(weightedVol * 10) / 10,
       })
 
       setActiveSession(null)
@@ -283,7 +308,9 @@ export default function WorkoutPage() {
     try {
       const currentExId = currentPlanEx.exercise_id
       const currentExSets = sessionSets.filter(s => s.exercise_id === currentExId)
-      const nextSetNum = currentExSets.length + 1
+      // Safe set numbering: highest set number + 1 or count + 1
+      const maxSetNum = Math.max(0, ...currentExSets.map(s => s.set_number))
+      const nextSetNum = maxSetNum + 1
 
       const payload: Record<string, unknown> = {
         exercise_id: currentExId,
@@ -355,14 +382,16 @@ export default function WorkoutPage() {
     }
   }
 
-  // Delete Set
+  // Delete Set & Re-fetch Session Sets to ensure sequential set numbers (1, 2, ..., N)
   const handleDeleteSet = async (setId: number) => {
     if (!activeSession || submitting) return
     setError(null)
     setSubmitting(true)
     try {
       await workoutApi.deleteWorkoutSet(setId)
-      setSessionSets(prev => prev.filter(s => s.id !== setId))
+      // Backend renumbers remaining sets for the exercise; fetch updated sets for session
+      const updatedSets = await workoutApi.getWorkoutSessionSets(activeSession.id)
+      setSessionSets(updatedSets)
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Failed to delete set.")
     } finally {
@@ -991,27 +1020,36 @@ export default function WorkoutPage() {
               </p>
             </div>
 
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               <div className="p-3 bg-neutral-950 border border-neutral-800 rounded-lg">
                 <div className="text-[11px] text-neutral-400">Duration</div>
-                <div className="text-lg font-bold font-mono text-emerald-400 mt-1">
+                <div className="text-base font-bold font-mono text-emerald-400 mt-1">
                   {formatTimer(finishedSummary.durationSeconds)}
                 </div>
               </div>
 
               <div className="p-3 bg-neutral-950 border border-neutral-800 rounded-lg">
-                <div className="text-[11px] text-neutral-400">Sets Logged</div>
-                <div className="text-lg font-bold font-mono text-white mt-1">
-                  {finishedSummary.totalSets}
+                <div className="text-[11px] text-neutral-400">Exercises</div>
+                <div className="text-base font-bold font-mono text-white mt-1">
+                  {finishedSummary.exercisesCompletedCount}
                 </div>
               </div>
 
               <div className="p-3 bg-neutral-950 border border-neutral-800 rounded-lg">
-                <div className="text-[11px] text-neutral-400">Volume</div>
-                <div className="text-lg font-bold font-mono text-blue-400 mt-1">
-                  {finishedSummary.totalVolumeKg} <span className="text-xs text-neutral-500 font-normal">kg</span>
+                <div className="text-[11px] text-neutral-400">Total Sets</div>
+                <div className="text-base font-bold font-mono text-white mt-1">
+                  {finishedSummary.totalSets}
                 </div>
               </div>
+
+              {finishedSummary.weightedVolumeKg > 0 && (
+                <div className="p-3 bg-neutral-950 border border-neutral-800 rounded-lg">
+                  <div className="text-[11px] text-neutral-400">Weighted Vol</div>
+                  <div className="text-base font-bold font-mono text-blue-400 mt-1">
+                    {finishedSummary.weightedVolumeKg} <span className="text-xs text-neutral-500 font-normal">kg</span>
+                  </div>
+                </div>
+              )}
             </div>
 
             <Button
@@ -1024,5 +1062,13 @@ export default function WorkoutPage() {
         )}
       </Modal>
     </div>
+  )
+}
+
+export default function WorkoutPage() {
+  return (
+    <React.Suspense fallback={<div className="space-y-4"><Skeleton className="h-10 w-1/4" /><Skeleton className="h-64 w-full" /></div>}>
+      <WorkoutContent />
+    </React.Suspense>
   )
 }
