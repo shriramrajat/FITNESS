@@ -188,21 +188,35 @@ export default function TodayPage() {
                   <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                     <div>
                       <div className="text-xs text-neutral-400 mb-1">Calories</div>
-                      <div className="text-xl font-bold">{data.nutrition.total_calories} <span className="text-xs font-normal text-neutral-500">/ {data.nutrition.target_calories || '?'}</span></div>
-                      {data.nutrition.target_calories && <ProgressBar value={data.nutrition.total_calories} max={data.nutrition.target_calories} indicatorColor="bg-orange-500" className="mt-1 h-1" />}
+                      <div className="text-xl font-bold">{Math.round(data.nutrition.calories ?? data.nutrition.total_calories ?? 0)} <span className="text-xs font-normal text-neutral-500">/ {data.nutrition.calorie_target ?? data.nutrition.target_calories ?? '?'}</span></div>
+                      {(data.nutrition.calorie_target || data.nutrition.target_calories) && (
+                        <ProgressBar
+                          value={data.nutrition.calories ?? data.nutrition.total_calories ?? 0}
+                          max={(data.nutrition.calorie_target || data.nutrition.target_calories)!}
+                          indicatorColor="bg-orange-500"
+                          className="mt-1 h-1"
+                        />
+                      )}
                     </div>
                     <div>
                       <div className="text-xs text-neutral-400 mb-1">Protein</div>
-                      <div className="text-xl font-bold">{data.nutrition.total_protein_g} <span className="text-xs font-normal text-neutral-500">/ {data.nutrition.target_protein_g || '?'}g</span></div>
-                      {data.nutrition.target_protein_g && <ProgressBar value={data.nutrition.total_protein_g} max={data.nutrition.target_protein_g} indicatorColor="bg-red-500" className="mt-1 h-1" />}
+                      <div className="text-xl font-bold">{Math.round(data.nutrition.protein_g ?? data.nutrition.total_protein_g ?? 0)} <span className="text-xs font-normal text-neutral-500">/ {data.nutrition.protein_target_g ?? '?'}g</span></div>
+                      {data.nutrition.protein_target_g && (
+                        <ProgressBar
+                          value={data.nutrition.protein_g ?? data.nutrition.total_protein_g ?? 0}
+                          max={data.nutrition.protein_target_g}
+                          indicatorColor="bg-red-500"
+                          className="mt-1 h-1"
+                        />
+                      )}
                     </div>
                     <div>
                       <div className="text-xs text-neutral-400 mb-1">Carbs</div>
-                      <div className="text-xl font-bold">{data.nutrition.total_carbs_g}g</div>
+                      <div className="text-xl font-bold">{Math.round(data.nutrition.carbs_g ?? data.nutrition.total_carbs_g ?? 0)}g</div>
                     </div>
                     <div>
                       <div className="text-xs text-neutral-400 mb-1">Fat</div>
-                      <div className="text-xl font-bold">{data.nutrition.total_fat_g}g</div>
+                      <div className="text-xl font-bold">{Math.round(data.nutrition.fat_g ?? data.nutrition.total_fat_g ?? 0)}g</div>
                     </div>
                   </div>
                 ) : (

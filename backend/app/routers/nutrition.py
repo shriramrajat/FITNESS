@@ -321,19 +321,33 @@ def add_meal_item(meal_id: int, payload: MealItemCreate, db: Session = Depends(g
     if not meal:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Meal not found")
 
-    food = db.get(Food, payload.food_id)
-    if not food:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Food not found")
-    if food.is_archived:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Cannot log an archived food")
+    if payload.food_id is not None:
+        food = db.get(Food, payload.food_id)
+        if not food:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Food not found")
+        if food.is_archived:
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "Cannot log an archived food")
 
-    snapshots = _calc_snapshot(food, payload.quantity_g)
-    item = MealItem(
-        meal_id=meal_id,
-        food_id=food.id,
-        quantity_g=payload.quantity_g,
-        **snapshots,
-    )
+        snapshots = _calc_snapshot(food, payload.quantity_g)
+        item = MealItem(
+            meal_id=meal_id,
+            food_id=food.id,
+            quantity_g=payload.quantity_g,
+            **snapshots,
+        )
+    else:
+        hundredth = Decimal("0.01")
+        item = MealItem(
+            meal_id=meal_id,
+            food_id=None,
+            quantity_g=payload.quantity_g or Decimal("1.0"),
+            snapshot_calories=Decimal(str(payload.calories)).quantize(hundredth),
+            snapshot_protein_g=Decimal(str(payload.protein_g)).quantize(hundredth),
+            snapshot_carbs_g=Decimal(str(payload.carbs_g)).quantize(hundredth),
+            snapshot_fat_g=Decimal(str(payload.fat_g)).quantize(hundredth),
+            snapshot_fiber_g=Decimal(str(payload.fiber_g)).quantize(hundredth) if payload.fiber_g is not None else None,
+        )
+
     db.add(item)
     db.commit()
 

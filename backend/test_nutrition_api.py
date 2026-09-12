@@ -626,6 +626,72 @@ def verify_postgres():
 # Main runner
 # ─────────────────────────────────────────────────────────────────────────────
 
+def test_direct_macro_logging(food_id: int):
+    print("\n-- DIRECT MACRO LOGGING --")
+    test_date = "1986-06-15"
+
+    # Create a meal for direct macro testing
+    r_meal = client.post("/api/meals", json={"date": test_date, "meal_type": "lunch", "name": "Test Macro Meal"})
+    check("DM. Create meal for direct macros", r_meal.status_code == 201, r_meal.text)
+    meal_id = r_meal.json()["id"] if r_meal.status_code == 201 else None
+    if not meal_id:
+        return
+
+    # 1. Direct macros with all required fields -> 201
+    r1 = client.post(f"/api/meals/{meal_id}/items", json={
+        "calories": 450, "protein_g": 30, "carbs_g": 50, "fat_g": 15
+    })
+    check("DM. Direct macros valid -> 201", r1.status_code == 201, r1.text)
+    dm_item_id = r1.json()["id"] if r1.status_code == 201 else None
+
+    # 2. Direct macros missing protein -> 422
+    r2 = client.post(f"/api/meals/{meal_id}/items", json={
+        "calories": 450, "carbs_g": 50, "fat_g": 15
+    })
+    check("DM. Direct macros missing protein -> 422", r2.status_code == 422, r2.text)
+
+    # 3. Direct macros with negative value -> 422
+    r3 = client.post(f"/api/meals/{meal_id}/items", json={
+        "calories": -100, "protein_g": 30, "carbs_g": 50, "fat_g": 15
+    })
+    check("DM. Direct macros negative calories -> 422", r3.status_code == 422, r3.text)
+
+    # 4. Food ID + manual macros simultaneously -> 422
+    r4 = client.post(f"/api/meals/{meal_id}/items", json={
+        "food_id": food_id, "quantity_g": 100, "calories": 200, "protein_g": 20, "carbs_g": 10, "fat_g": 5
+    })
+    check("DM. Food ID + manual macros simultaneously -> 422", r4.status_code == 422, r4.text)
+
+    # 5. Food entry + direct macro entry in same meal -> totals combine
+    r5_food = client.post(f"/api/meals/{meal_id}/items", json={
+        "food_id": food_id, "quantity_g": 100
+    })
+    check("DM. Log food item in same meal", r5_food.status_code == 201, r5_food.text)
+
+    r_meal_check = client.get(f"/api/meals/{meal_id}")
+    check("DM. Meal response includes both food and direct items", r_meal_check.status_code == 200 and len(r_meal_check.json()["items"]) == 2)
+    if r_meal_check.status_code == 200:
+        totals = r_meal_check.json()["totals"]
+        check("DM. Meal totals combined correctly", float(totals["calories"]) > 450 and float(totals["protein_g"]) > 30)
+
+    # 6. Direct entry survives query/refresh
+    r_daily = client.get(f"/api/nutrition/daily?date={test_date}")
+    check("DM. Daily summary includes direct macro totals", r_daily.status_code == 200 and float(r_daily.json()["calories"]) > 450)
+
+    # 7. Delete direct entry -> totals decrease
+    if dm_item_id:
+        r_del = client.delete(f"/api/meal-items/{dm_item_id}")
+        check("DM. Delete direct macro item", r_del.status_code == 204)
+        
+        r_daily_after = client.get(f"/api/nutrition/daily?date={test_date}")
+        check("DM. Daily totals decreased after delete", r_daily_after.status_code == 200 and float(r_daily_after.json()["calories"]) < float(r_daily.json()["calories"]))
+
+    # 8. Verify no fake 'Manual Macros' food row in food table
+    with SessionLocal() as db:
+        fake_food_count = db.execute(select(func.count(Food.id)).where(Food.name.ilike("%Manual Macros%"))).scalar()
+        check("DM. No 'Manual Macros' food row created in food table", fake_food_count == 0, f"Found {fake_food_count}")
+
+
 def run_all():
     print("\n=== PHASE 4 NUTRITION API TEST SUITE ===\n")
     cleanup()
@@ -639,6 +705,7 @@ def run_all():
     qm_id = test_quick_meals(food_id)
     test_transactions(food_id)
     test_regression()
+    test_direct_macro_logging(food_id)
     verify_postgres()
 
     print(f"\n{'='*50}")

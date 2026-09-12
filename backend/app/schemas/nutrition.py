@@ -8,7 +8,7 @@ from decimal import Decimal
 from enum import Enum
 from typing import List, Optional
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 # ── Enums ─────────────────────────────────────────────────────────────────────
@@ -72,8 +72,30 @@ class FoodResponse(BaseModel):
 # ── Meal Item (appears in Meal responses) ─────────────────────────────────────
 
 class MealItemCreate(BaseModel):
-    food_id: int
-    quantity_g: Decimal = Field(..., gt=0, description="Quantity in grams")
+    food_id: Optional[int] = Field(None, description="Food library item ID")
+    quantity_g: Optional[Decimal] = Field(None, gt=0, description="Quantity in grams (required if food_id provided)")
+    
+    # Direct macro fields (required if food_id is None)
+    calories: Optional[Decimal] = Field(None, ge=0, le=9999, description="Direct calories (required if food_id is None)")
+    protein_g: Optional[Decimal] = Field(None, ge=0, le=500, description="Direct protein in grams (required if food_id is None)")
+    carbs_g: Optional[Decimal] = Field(None, ge=0, le=500, description="Direct carbs in grams (required if food_id is None)")
+    fat_g: Optional[Decimal] = Field(None, ge=0, le=500, description="Direct fat in grams (required if food_id is None)")
+    fiber_g: Optional[Decimal] = Field(None, ge=0, le=500, description="Direct fiber in grams (optional)")
+
+    @model_validator(mode="after")
+    def validate_payload_mode(self) -> "MealItemCreate":
+        if self.food_id is not None:
+            if self.quantity_g is None or self.quantity_g <= 0:
+                raise ValueError("quantity_g > 0 is required when food_id is provided")
+            if any(x is not None for x in [self.calories, self.protein_g, self.carbs_g, self.fat_g, self.fiber_g]):
+                raise ValueError("Manual macro fields cannot be provided when food_id is specified")
+        else:
+            if self.calories is None or self.protein_g is None or self.carbs_g is None or self.fat_g is None:
+                raise ValueError("calories, protein_g, carbs_g, and fat_g are all required when food_id is None")
+            if self.quantity_g is None:
+                self.quantity_g = Decimal("1.0")
+        return self
+
 
 
 class MealItemUpdate(BaseModel):
