@@ -26,10 +26,28 @@ from app.routers import today as today_router
 from app.routers import analytics as analytics_router
 
 
+from pathlib import Path
 from app.database import Base, engine
 
 
+def run_migrations() -> None:
+    """Safely apply outstanding Alembic migrations on startup."""
+    try:
+        from alembic.config import Config
+        from alembic import command
+        backend_dir = Path(__file__).resolve().parent.parent
+        ini_path = backend_dir / "alembic.ini"
+        if ini_path.exists():
+            alembic_cfg = Config(str(ini_path))
+            alembic_cfg.set_main_option("sqlalchemy.url", settings.DATABASE_URL)
+            command.upgrade(alembic_cfg, "head")
+            print("Alembic migrations applied successfully.")
+    except Exception as e:
+        print(f"Alembic migration warning: {e}")
+
+
 def create_app() -> FastAPI:
+    run_migrations()
     Base.metadata.create_all(bind=engine)
     try:
         from scripts.seed_exercises import seed_foundation_templates
