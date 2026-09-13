@@ -21,16 +21,16 @@ export function Modal({ isOpen, onClose, title, children }: ModalProps) {
           "animate-in slide-in-from-bottom-10 sm:slide-in-from-bottom-0 sm:zoom-in-95 duration-200"
         )}
       >
-        <div className="flex items-center justify-between p-4 border-b border-neutral-800">
-          <h2 className="text-lg font-semibold">{title}</h2>
+        <div className="flex items-center justify-between p-6 pb-4 border-b border-neutral-800/80">
+          <h2 className="text-lg font-bold text-white tracking-tight">{title}</h2>
           <button
             onClick={onClose}
-            className="p-2 text-neutral-400 hover:text-white rounded-full hover:bg-neutral-800 transition-colors"
+            className="p-2 text-neutral-400 hover:text-white rounded-full hover:bg-neutral-800/80 transition-colors"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
-        <div className="p-4 overflow-y-auto">
+        <div className="p-6 sm:p-7 overflow-y-auto">
           {children}
         </div>
       </div>

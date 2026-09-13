@@ -59,10 +59,10 @@ function formatDisplayDate(dateStr: string): string {
 
 function StatCard({ label, value, sub, subColor }: { label: string; value: string; sub?: string; subColor?: string }) {
   return (
-    <div className="flex flex-col gap-1 p-4 rounded-xl bg-neutral-900/60 border border-neutral-800/80">
-      <span className="text-xs text-neutral-400 font-medium uppercase tracking-wider">{label}</span>
-      <span className="text-2xl font-bold tracking-tight text-white">{value}</span>
-      {sub && <span className={`text-xs font-medium ${subColor || "text-neutral-400"}`}>{sub}</span>}
+    <div className="flex flex-col gap-1.5 p-5 sm:p-6 rounded-2xl bg-neutral-900/90 border border-neutral-800/90 shadow-md">
+      <span className="text-xs text-neutral-400 font-semibold uppercase tracking-wider">{label}</span>
+      <span className="text-2xl sm:text-3xl font-bold tracking-tight text-white">{value}</span>
+      {sub && <span className={`text-xs font-semibold ${subColor || "text-neutral-400"}`}>{sub}</span>}
     </div>
   )
 }
@@ -201,20 +201,20 @@ export default function ProgressPage() {
   const remainingKg = goal?.remaining_to_goal_kg ?? null
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-500 pb-12">
+    <div className="space-y-8 animate-in fade-in duration-500 pb-16">
       {/* 1. HEADER */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-neutral-800 pb-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-neutral-800/80 pb-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-white">PROGRESS</h1>
           <p className="text-sm text-neutral-400 mt-0.5">Track your body, weight trend, and training progress.</p>
         </div>
-        <div className="flex gap-1.5 bg-neutral-900/80 p-1 rounded-lg border border-neutral-800 self-start sm:self-auto">
+        <div className="flex gap-1.5 bg-neutral-900/80 p-1.5 rounded-xl border border-neutral-800 self-start sm:self-auto">
           {PERIODS.map(p => (
             <button
               key={p.days}
               id={`period-${p.days}d`}
               onClick={() => setDays(p.days)}
-              className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all ${
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${
                 days === p.days
                   ? "bg-yellow-500 text-black shadow-sm"
                   : "text-neutral-400 hover:text-neutral-200 hover:bg-neutral-800/60"
@@ -227,7 +227,7 @@ export default function ProgressPage() {
       </div>
 
       {/* 2. BODY PROGRESS SUMMARY */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6">
         <StatCard
           label="CURRENT"
           value={formatKg(currentWeight)}
@@ -250,8 +250,8 @@ export default function ProgressPage() {
       </div>
 
       {/* 3. WEIGHT TREND CHART */}
-      <Card className="border-neutral-800 bg-neutral-950">
-        <CardHeader className="pb-2">
+      <Card className="border-neutral-800/90 bg-neutral-900/90 rounded-2xl shadow-lg">
+        <CardHeader className="pb-4 border-b border-neutral-800/80 mb-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <CardTitle className="text-base font-semibold text-white">WEIGHT TREND ({days} DAYS)</CardTitle>
             {latestTrendDay && (
@@ -347,13 +347,13 @@ export default function ProgressPage() {
       )}
 
       {/* 6. TARGET PROGRESS */}
-      <Card className="border-neutral-800 bg-neutral-950">
-        <CardHeader className="pb-2">
+      <Card className="border-neutral-800/90 bg-neutral-900/90 rounded-2xl shadow-lg">
+        <CardHeader className="pb-4 border-b border-neutral-800/80 mb-6">
           <CardTitle className="text-base font-semibold text-white">TARGET PROGRESS</CardTitle>
         </CardHeader>
-        <CardContent>
+        <CardContent className="p-6 sm:p-7 pt-0">
           {targetWeight != null ? (
-            <div className="space-y-4">
+            <div className="space-y-5">
               <div className="flex items-center justify-between text-sm">
                 <span className="text-neutral-400 font-medium">Starting: {formatKg(startingWeight)}</span>
                 <span className="text-yellow-400 font-semibold">Current: {formatKg(currentWeight)}</span>
@@ -361,7 +361,7 @@ export default function ProgressPage() {
               </div>
               
               {/* Progress visual bar */}
-              <div className="relative h-3 w-full bg-neutral-800 rounded-full overflow-hidden">
+              <div className="relative h-3 w-full bg-neutral-950 rounded-full overflow-hidden border border-neutral-800">
                 <div
                   className="h-full bg-yellow-500 rounded-full transition-all duration-500"
                   style={{ width: `${Math.min(100, Math.max(0, goal?.progress_percent != null ? Number(goal.progress_percent) : 0))}%` }}
@@ -384,14 +384,14 @@ export default function ProgressPage() {
               </div>
             </div>
           ) : (
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-4 p-4 rounded-xl bg-neutral-900/50 border border-neutral-800">
-              <div className="space-y-0.5 text-center sm:text-left">
-                <p className="text-sm font-medium text-white">Set a target weight in Settings.</p>
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-4 p-5 rounded-xl bg-neutral-950/60 border border-neutral-800">
+              <div className="space-y-1 text-center sm:text-left">
+                <p className="text-sm font-semibold text-white">Set a target weight in Settings.</p>
                 <p className="text-xs text-neutral-400">Establish a target to track your remaining journey progress.</p>
               </div>
               <Link
                 href="/settings"
-                className="px-4 py-2 rounded-lg bg-yellow-500 hover:bg-yellow-400 text-black font-semibold text-xs transition-colors shrink-0"
+                className="px-4 py-2 rounded-lg bg-yellow-500 hover:bg-yellow-400 text-black font-semibold text-xs transition-colors shrink-0 shadow-sm"
               >
                 Go to Settings
               </Link>
@@ -401,31 +401,31 @@ export default function ProgressPage() {
       </Card>
 
       {/* 7. WEIGHT HISTORY */}
-      <Card className="border-neutral-800 bg-neutral-950">
-        <CardHeader className="pb-2">
+      <Card className="border-neutral-800/90 bg-neutral-900/90 rounded-2xl shadow-lg">
+        <CardHeader className="pb-4 border-b border-neutral-800/80 mb-6">
           <CardTitle className="text-base font-semibold text-white">WEIGHT HISTORY</CardTitle>
         </CardHeader>
-        <CardContent>
+        <CardContent className="p-6 sm:p-7 pt-0">
           {history.length > 0 ? (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
                 <thead>
-                  <tr className="border-b border-neutral-800 text-xs uppercase tracking-wider text-neutral-500">
-                    <th className="py-2.5 px-3 font-medium">Date</th>
-                    <th className="py-2.5 px-3 font-medium text-right">Canonical Weight</th>
+                  <tr className="border-b border-neutral-800 text-xs uppercase tracking-wider text-neutral-400">
+                    <th className="py-3 px-4 font-semibold">Date</th>
+                    <th className="py-3 px-4 font-semibold text-right">Canonical Weight</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-neutral-900">
+                <tbody className="divide-y divide-neutral-800/60">
                   {history.slice(0, 15).map((row) => (
-                    <tr key={row.date} className="hover:bg-neutral-900/40 transition-colors">
-                      <td className="py-2.5 px-3 text-neutral-300">{formatDisplayDate(row.date)}</td>
-                      <td className="py-2.5 px-3 text-right font-semibold text-white">{formatKg(row.weight_kg)}</td>
+                    <tr key={row.date} className="hover:bg-neutral-800/30 transition-colors">
+                      <td className="py-3 px-4 text-neutral-300 font-medium">{formatDisplayDate(row.date)}</td>
+                      <td className="py-3 px-4 text-right font-bold text-white">{formatKg(row.weight_kg)}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
               {history.length > 15 && (
-                <p className="text-xs text-neutral-500 text-center mt-3">Showing 15 most recent entries.</p>
+                <p className="text-xs text-neutral-500 text-center mt-4">Showing 15 most recent entries.</p>
               )}
             </div>
           ) : (
@@ -435,15 +435,15 @@ export default function ProgressPage() {
       </Card>
 
       {/* 8 & 9. TRAINING PROGRESS & PERSONAL RECORDS */}
-      <Card className="border-neutral-800 bg-neutral-950">
-        <CardHeader className="pb-2">
+      <Card className="border-neutral-800/90 bg-neutral-900/90 rounded-2xl shadow-lg">
+        <CardHeader className="pb-4 border-b border-neutral-800/80 mb-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <CardTitle className="text-base font-semibold text-white">PERSONAL RECORDS & PROGRESS</CardTitle>
             {exercises.length > 0 && (
               <select
                 value={selectedExerciseId}
                 onChange={(e) => setSelectedExerciseId(e.target.value)}
-                className="bg-neutral-900 text-xs font-medium text-neutral-200 border border-neutral-800 rounded-lg px-3 py-1.5 focus:outline-none focus:border-yellow-500/50"
+                className="bg-neutral-950 text-xs font-semibold text-neutral-200 border border-neutral-700/80 rounded-lg px-3.5 py-2 focus:outline-none focus:border-yellow-500"
               >
                 <option value="all">All Exercises</option>
                 {exercises.map((ex) => (
@@ -455,20 +455,20 @@ export default function ProgressPage() {
             )}
           </div>
         </CardHeader>
-        <CardContent>
+        <CardContent className="p-6 sm:p-7 pt-0">
           {exercisePrs.length > 0 ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
               {exercisePrs.map((pr, i) => (
-                <div key={i} className="flex items-center justify-between p-3 rounded-lg bg-neutral-900/40 border border-neutral-800">
-                  <div className="space-y-0.5">
-                    <span className="text-sm font-semibold text-white block">{pr.exercise_name}</span>
+                <div key={i} className="flex items-center justify-between p-4 rounded-xl bg-neutral-950/60 border border-neutral-800">
+                  <div className="space-y-1">
+                    <span className="text-sm font-bold text-white block">{pr.exercise_name}</span>
                     <span className="text-[11px] text-neutral-400 block">{formatDisplayDate(pr.achieved_on)}</span>
                   </div>
                   <div className="text-right">
                     <span className="text-sm font-bold text-yellow-400 block">
                       {pr.pr_type === "max_weight_kg" || pr.pr_type === "weight" ? `${pr.value} kg` : pr.pr_type === "max_reps" ? `${pr.value} reps` : `${pr.value}`}
                     </span>
-                    <span className="text-[10px] text-neutral-500 uppercase tracking-wide block">{pr.pr_type}</span>
+                    <span className="text-[10px] text-neutral-500 uppercase tracking-wide block font-semibold">{pr.pr_type}</span>
                   </div>
                 </div>
               ))}

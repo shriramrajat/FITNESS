@@ -331,10 +331,10 @@ export default function RecoveryPage() {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           
           {/* SECTION 1: RECOVERY FAST CHECK-IN */}
-          <Card className="bg-neutral-900 border-neutral-800 md:col-span-1 shadow-lg">
-            <CardContent className="p-5 space-y-5">
-              <div className="flex items-center justify-between pb-3 border-b border-neutral-800">
-                <div className="flex items-center gap-2 text-indigo-400 font-semibold text-base">
+          <Card className="bg-neutral-900/90 border-neutral-800/90 md:col-span-1 shadow-lg rounded-2xl">
+            <CardContent className="p-6 sm:p-7 space-y-6">
+              <div className="flex items-center justify-between pb-4 border-b border-neutral-800/80 mb-2">
+                <div className="flex items-center gap-2.5 text-indigo-400 font-bold text-base">
                   <Moon className="h-5 w-5" />
                   <span>Daily Recovery</span>
                 </div>
@@ -346,13 +346,13 @@ export default function RecoveryPage() {
                 )}
               </div>
 
-              <form onSubmit={handleSaveRecovery} className="space-y-4">
+              <form onSubmit={handleSaveRecovery} className="space-y-5">
                 
                 {/* 1. SLEEP DURATION */}
-                <div className="space-y-1.5">
-                  <label className="text-sm font-medium text-neutral-300 block">Sleep Duration</label>
-                  <div className="flex items-center gap-2">
-                    <div className="flex items-center gap-1.5 flex-1">
+                <div className="space-y-2">
+                  <label className="text-xs font-semibold text-neutral-300 block">Sleep Duration</label>
+                  <div className="flex items-center gap-3">
+                    <div className="flex items-center gap-2 flex-1">
                       <Input
                         type="number"
                         min={0}
@@ -364,7 +364,7 @@ export default function RecoveryPage() {
                       />
                       <span className="text-xs text-neutral-400 font-medium">hrs</span>
                     </div>
-                    <div className="flex items-center gap-1.5 flex-1">
+                    <div className="flex items-center gap-2 flex-1">
                       <Input
                         type="number"
                         min={0}
@@ -420,15 +420,15 @@ export default function RecoveryPage() {
                 />
 
                 {/* 7. NOTES */}
-                <div className="space-y-1.5">
-                  <label className="text-sm font-medium text-neutral-300 block">Notes (Optional)</label>
+                <div className="space-y-2">
+                  <label className="text-xs font-semibold text-neutral-300 block">Notes (Optional)</label>
                   <Textarea
                     placeholder="Felt sore after leg day, drank chamomile tea..."
                     value={notes}
                     onChange={(e) => setNotes(e.target.value)}
                     rows={2}
                     maxLength={2000}
-                    className="bg-neutral-950 border-neutral-800 text-white text-xs resize-none"
+                    className="bg-neutral-950 border-neutral-800 text-white text-xs resize-none p-3"
                   />
                 </div>
 
@@ -436,7 +436,7 @@ export default function RecoveryPage() {
                 <Button
                   type="submit"
                   disabled={recoverySubmitting}
-                  className="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-semibold h-10 transition-all shadow-md shadow-indigo-950/50 mt-2"
+                  className="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-bold h-11 transition-all shadow-md shadow-indigo-950/50 mt-4"
                 >
                   <Save className="h-4 w-4 mr-2" />
                   {recoverySubmitting ? "Saving..." : "SAVE RECOVERY"}
@@ -446,10 +446,10 @@ export default function RecoveryPage() {
           </Card>
 
           {/* SECTION 2: HYDRATION / WATER */}
-          <Card className="bg-neutral-900 border-neutral-800 md:col-span-1 shadow-lg flex flex-col justify-between">
-            <CardContent className="p-5 space-y-5">
-              <div className="flex items-center justify-between pb-3 border-b border-neutral-800">
-                <div className="flex items-center gap-2 text-blue-400 font-semibold text-base">
+          <Card className="bg-neutral-900/90 border-neutral-800/90 md:col-span-1 shadow-lg flex flex-col justify-between rounded-2xl">
+            <CardContent className="p-6 sm:p-7 space-y-6">
+              <div className="flex items-center justify-between pb-4 border-b border-neutral-800/80 mb-2">
+                <div className="flex items-center gap-2.5 text-blue-400 font-bold text-base">
                   <Droplet className="h-5 w-5" />
                   <span>Hydration</span>
                 </div>

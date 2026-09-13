@@ -300,12 +300,12 @@ export default function NutritionPage() {
       )}
 
       {/* TOP SECTION: TODAY'S NUTRITION SUMMARY */}
-      <Card className="border-neutral-800 bg-neutral-900/60">
-        <CardContent className="p-5">
+      <Card className="border-neutral-800 bg-neutral-900/60 rounded-2xl shadow-lg">
+        <CardContent className="p-6 sm:p-7">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
             {/* Calories */}
             <div>
-              <div className="text-xs font-medium text-neutral-400 uppercase tracking-wider mb-1">
+              <div className="text-xs font-semibold text-neutral-400 uppercase tracking-wider mb-1.5">
                 Calories
               </div>
               <div className="text-2xl font-mono font-bold text-orange-400">
@@ -319,14 +319,14 @@ export default function NutritionPage() {
                   value={Number(summary.calories)}
                   max={summary.calorie_target}
                   indicatorColor="bg-orange-500"
-                  className="mt-2 h-1.5"
+                  className="mt-2.5 h-2"
                 />
               )}
             </div>
 
             {/* Protein */}
             <div>
-              <div className="text-xs font-medium text-neutral-400 uppercase tracking-wider mb-1">
+              <div className="text-xs font-semibold text-neutral-400 uppercase tracking-wider mb-1.5">
                 Protein
               </div>
               <div className="text-2xl font-mono font-bold text-red-400">
@@ -340,14 +340,14 @@ export default function NutritionPage() {
                   value={Number(summary.protein_g)}
                   max={summary.protein_target_g}
                   indicatorColor="bg-red-500"
-                  className="mt-2 h-1.5"
+                  className="mt-2.5 h-2"
                 />
               )}
             </div>
 
             {/* Carbs */}
             <div>
-              <div className="text-xs font-medium text-neutral-400 uppercase tracking-wider mb-1">
+              <div className="text-xs font-semibold text-neutral-400 uppercase tracking-wider mb-1.5">
                 Carbs
               </div>
               <div className="text-2xl font-mono font-bold text-amber-300">
@@ -358,7 +358,7 @@ export default function NutritionPage() {
 
             {/* Fat */}
             <div>
-              <div className="text-xs font-medium text-neutral-400 uppercase tracking-wider mb-1">
+              <div className="text-xs font-semibold text-neutral-400 uppercase tracking-wider mb-1.5">
                 Fat
               </div>
               <div className="text-2xl font-mono font-bold text-blue-400">
@@ -372,8 +372,8 @@ export default function NutritionPage() {
 
       {/* LOGGED ITEMS LIST / EMPTY STATE */}
       {totalItemsCount === 0 ? (
-        <Card className="border-dashed border-neutral-800 bg-neutral-900/30">
-          <CardContent className="py-12 px-6 text-center space-y-4">
+        <Card className="border-dashed border-neutral-800 bg-neutral-900/30 rounded-2xl">
+          <CardContent className="py-12 px-6 sm:px-8 text-center space-y-5">
             <div className="w-12 h-12 rounded-full bg-orange-950/80 border border-orange-800 flex items-center justify-center mx-auto text-orange-400">
               <Utensils className="h-6 w-6" />
             </div>
@@ -386,20 +386,20 @@ export default function NutritionPage() {
             <Button
               size="lg"
               onClick={openLogModal}
-              className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-8"
+              className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-8 h-11"
             >
               <Plus className="h-4 w-4 mr-2" /> + LOG
             </Button>
           </CardContent>
         </Card>
       ) : (
-        <div className="space-y-4">
+        <div className="space-y-5">
           <h2 className="text-base font-bold text-white flex items-center gap-2">
             <span>Today&apos;s Meals</span>
             <span className="text-xs text-neutral-400 font-normal font-mono">({totalItemsCount} items)</span>
           </h2>
 
-          <div className="space-y-4">
+          <div className="space-y-5">
             {MEAL_TYPES.map((mType) => {
               const mealGroup = meals.find(m => m.meal_type === mType.id)
               if (!mealGroup || !mealGroup.items || mealGroup.items.length === 0) return null
@@ -418,8 +418,8 @@ export default function NutritionPage() {
               )
 
               return (
-                <Card key={mType.id} className="border-neutral-800 bg-neutral-900/60">
-                  <CardHeader className="py-3 px-4 border-b border-neutral-800 flex flex-row items-center justify-between space-y-0">
+                <Card key={mType.id} className="border-neutral-800 bg-neutral-900/60 rounded-2xl shadow-md overflow-hidden">
+                  <CardHeader className="py-4 px-6 border-b border-neutral-800/80 flex flex-row items-center justify-between space-y-0">
                     <div className="font-semibold text-sm text-white capitalize flex items-center gap-2">
                       <span>{mType.label}</span>
                     </div>

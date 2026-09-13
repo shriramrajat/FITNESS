@@ -450,17 +450,17 @@ function WorkoutContent() {
       {activeSession ? (
         <div className="space-y-6">
           {/* TIMER & FINISH HEADER CARD */}
-          <Card className="border-emerald-800/60 bg-emerald-950/20 backdrop-blur">
-            <CardContent className="p-4 flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="p-2.5 rounded-full bg-emerald-900/40 border border-emerald-700/60">
+          <Card className="border-emerald-800/60 bg-emerald-950/20 backdrop-blur rounded-2xl shadow-lg">
+            <CardContent className="p-6 sm:p-7 flex items-center justify-between">
+              <div className="flex items-center gap-4">
+                <div className="p-3 rounded-2xl bg-emerald-900/40 border border-emerald-700/60">
                   <Timer className="h-6 w-6 text-emerald-400 animate-pulse" />
                 </div>
                 <div>
-                  <div className="text-xs text-emerald-400 font-medium uppercase tracking-wider">
+                  <div className="text-xs text-emerald-400 font-semibold uppercase tracking-wider">
                     Workout in Progress
                   </div>
-                  <div className="text-2xl font-mono font-bold text-white tracking-tight">
+                  <div className="text-2xl sm:text-3xl font-mono font-bold text-white tracking-tight mt-0.5">
                     {formatTimer(elapsedSeconds)}
                   </div>
                 </div>
@@ -469,7 +469,7 @@ function WorkoutContent() {
               <Button
                 onClick={handleFinishWorkout}
                 disabled={submitting}
-                className="bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg"
+                className="bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg font-bold h-11 px-5"
               >
                 <CheckCircle2 className="h-4 w-4 mr-2" />
                 {submitting ? "Finishing..." : "Finish Workout"}

@@ -67,16 +67,16 @@ export function CheckinModal({ isOpen, onClose, date, onSuccess }: CheckinModalP
 
   return (
     <Modal isOpen={isOpen} onClose={onClose} title={`Daily Check-in: ${date}`}>
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} className="space-y-6">
         {error && (
-          <div className="p-3 bg-red-900/30 border border-red-800 text-red-200 text-sm rounded-md">
+          <div className="p-3 bg-red-950/40 border border-red-800 text-red-200 text-sm rounded-lg">
             {error}
           </div>
         )}
 
-        <div className="grid grid-cols-2 gap-4">
-          <div className="space-y-1">
-            <label className="text-xs text-neutral-400 font-medium">Weight (kg)</label>
+        <div className="grid grid-cols-2 gap-5">
+          <div>
+            <label className="text-xs text-neutral-300 font-semibold mb-2 block">Weight (kg)</label>
             <Input
               type="number"
               step="0.1"
@@ -87,8 +87,8 @@ export function CheckinModal({ isOpen, onClose, date, onSuccess }: CheckinModalP
               placeholder="e.g. 75.5"
             />
           </div>
-          <div className="space-y-1">
-            <label className="text-xs text-neutral-400 font-medium">Water (ml)</label>
+          <div>
+            <label className="text-xs text-neutral-300 font-semibold mb-2 block">Water (ml)</label>
             <Input
               type="number"
               name="water_amount_ml"
@@ -100,47 +100,47 @@ export function CheckinModal({ isOpen, onClose, date, onSuccess }: CheckinModalP
           </div>
         </div>
 
-        <div className="pt-4 border-t border-neutral-800">
-          <h3 className="text-sm font-medium mb-3">Recovery</h3>
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-1">
-              <label className="text-xs text-neutral-400 font-medium">Sleep (min)</label>
+        <div className="pt-5 border-t border-neutral-800/80">
+          <h3 className="text-xs font-bold text-indigo-400 uppercase tracking-wider mb-4">Recovery</h3>
+          <div className="grid grid-cols-2 gap-5">
+            <div>
+              <label className="text-xs text-neutral-300 font-semibold mb-2 block">Sleep (min)</label>
               <Input type="number" name="sleep_duration_minutes" value={formData.sleep_duration_minutes ?? ""} onChange={handleChange} placeholder="e.g. 480" />
             </div>
-            <div className="space-y-1">
-              <label className="text-xs text-neutral-400 font-medium">Quality (1-5)</label>
+            <div>
+              <label className="text-xs text-neutral-300 font-semibold mb-2 block">Quality (1-5)</label>
               <Input type="number" name="sleep_quality" min="1" max="5" value={formData.sleep_quality ?? ""} onChange={handleChange} />
             </div>
-            <div className="space-y-1">
-              <label className="text-xs text-neutral-400 font-medium">Energy (1-10)</label>
+            <div>
+              <label className="text-xs text-neutral-300 font-semibold mb-2 block">Energy (1-10)</label>
               <Input type="number" name="energy_score" min="1" max="10" value={formData.energy_score ?? ""} onChange={handleChange} />
             </div>
-            <div className="space-y-1">
-              <label className="text-xs text-neutral-400 font-medium">Soreness (1-10)</label>
+            <div>
+              <label className="text-xs text-neutral-300 font-semibold mb-2 block">Soreness (1-10)</label>
               <Input type="number" name="soreness_score" min="1" max="10" value={formData.soreness_score ?? ""} onChange={handleChange} />
             </div>
           </div>
         </div>
 
-        <div className="pt-4 border-t border-neutral-800">
-          <h3 className="text-sm font-medium mb-3">Activity</h3>
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-1">
-              <label className="text-xs text-neutral-400 font-medium">Steps</label>
+        <div className="pt-5 border-t border-neutral-800/80">
+          <h3 className="text-xs font-bold text-teal-400 uppercase tracking-wider mb-4">Activity</h3>
+          <div className="grid grid-cols-2 gap-5">
+            <div>
+              <label className="text-xs text-neutral-300 font-semibold mb-2 block">Steps</label>
               <Input type="number" name="steps" value={formData.steps ?? ""} onChange={handleChange} />
             </div>
-            <div className="space-y-1">
-              <label className="text-xs text-neutral-400 font-medium">Active (min)</label>
+            <div>
+              <label className="text-xs text-neutral-300 font-semibold mb-2 block">Active (min)</label>
               <Input type="number" name="active_minutes" value={formData.active_minutes ?? ""} onChange={handleChange} />
             </div>
           </div>
         </div>
 
-        <div className="pt-6 flex justify-end gap-3">
+        <div className="pt-6 border-t border-neutral-800/80 flex justify-end gap-3">
           <Button type="button" variant="ghost" onClick={onClose} disabled={loading}>
             Cancel
           </Button>
-          <Button type="submit" disabled={loading}>
+          <Button type="submit" disabled={loading} className="bg-indigo-600 hover:bg-indigo-500 text-white font-bold">
             {loading ? "Saving..." : "Log Check-in"}
           </Button>
         </div>

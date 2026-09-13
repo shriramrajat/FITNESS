@@ -188,10 +188,10 @@ export default function TodayPage() {
   const waterTarget = data?.water?.target_ml ?? data?.profile?.daily_water_target_ml ?? null
 
   return (
-    <div className="space-y-5 max-w-4xl mx-auto pb-20 animate-in fade-in duration-300">
+    <div className="space-y-6 max-w-4xl mx-auto pb-24 px-4 sm:px-6 animate-in fade-in duration-300">
       
       {/* HEADER & DATE CONTROLS */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-neutral-800">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-neutral-800/80">
         <div>
           <span className="text-[10px] font-bold text-indigo-400 uppercase tracking-widest block">FITNESS OS</span>
           <h1 className="text-2xl font-bold tracking-tight text-white">TODAY</h1>
@@ -239,12 +239,12 @@ export default function TodayPage() {
 
       {/* ERROR ALERT (Non-blocking) */}
       {error && (
-        <div className="flex items-center justify-between bg-red-950/50 border border-red-800 text-red-300 px-4 py-3 rounded-lg text-xs">
-          <div className="flex items-center gap-2">
+        <div className="flex items-center justify-between bg-red-950/50 border border-red-800 text-red-300 px-5 py-4 rounded-xl text-xs">
+          <div className="flex items-center gap-2.5">
             <AlertCircle className="h-4 w-4 shrink-0 text-red-400" />
             <span>{error}</span>
           </div>
-          <Button variant="ghost" size="sm" onClick={loadData} className="h-6 text-xs text-red-300 hover:text-white">
+          <Button variant="ghost" size="sm" onClick={loadData} className="h-7 text-xs text-red-300 hover:text-white">
             Retry
           </Button>
         </div>
@@ -252,9 +252,9 @@ export default function TodayPage() {
 
       {/* DETERMINISTIC WHAT TO DO NEXT BANNER */}
       {nextStep && (
-        <div className="bg-gradient-to-r from-indigo-950/60 via-neutral-900 to-neutral-900 border border-indigo-900/60 rounded-xl p-3.5 flex items-center justify-between gap-3 shadow-md">
-          <div className="flex items-center gap-3">
-            <div className="p-2 rounded-lg bg-indigo-900/40 text-indigo-400 shrink-0">
+        <div className="bg-gradient-to-r from-indigo-950/60 via-neutral-900 to-neutral-900 border border-indigo-900/60 rounded-2xl p-5 flex items-center justify-between gap-4 shadow-md">
+          <div className="flex items-center gap-3.5">
+            <div className="p-2.5 rounded-xl bg-indigo-900/40 text-indigo-400 shrink-0">
               <ArrowRight className="h-4 w-4" />
             </div>
             <div>
@@ -269,7 +269,7 @@ export default function TodayPage() {
                 size="sm"
                 onClick={nextStep.onQuickWater}
                 disabled={waterSubmitting}
-                className="h-8 text-xs bg-indigo-600 hover:bg-indigo-500 text-white shrink-0 font-medium"
+                className="h-9 text-xs bg-indigo-600 hover:bg-indigo-500 text-white shrink-0 font-medium px-4"
               >
                 {nextStep.actionText}
               </Button>
@@ -277,13 +277,13 @@ export default function TodayPage() {
               <Button
                 size="sm"
                 onClick={() => setIsCheckinOpen(true)}
-                className="h-8 text-xs bg-indigo-600 hover:bg-indigo-500 text-white shrink-0 font-medium"
+                className="h-9 text-xs bg-indigo-600 hover:bg-indigo-500 text-white shrink-0 font-medium px-4"
               >
                 {nextStep.actionText}
               </Button>
             ) : (
               <Link href={nextStep.href || "#"}>
-                <Button size="sm" className="h-8 text-xs bg-indigo-600 hover:bg-indigo-500 text-white shrink-0 font-medium">
+                <Button size="sm" className="h-9 text-xs bg-indigo-600 hover:bg-indigo-500 text-white shrink-0 font-medium px-4">
                   {nextStep.actionText}
                 </Button>
               </Link>
@@ -294,12 +294,12 @@ export default function TodayPage() {
 
       {/* MAIN COMMAND CENTER CARDS GRID */}
       {data && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
 
           {/* 1. BODY SNAPSHOT */}
-          <Card className="bg-neutral-900 border-neutral-800 shadow-md">
-            <CardContent className="p-4 flex flex-col justify-between h-full space-y-3">
-              <div className="flex items-center justify-between border-b border-neutral-800 pb-2">
+          <Card className="bg-neutral-900/90 border-neutral-800/90 shadow-lg rounded-2xl">
+            <CardContent className="p-6 sm:p-7 flex flex-col justify-between h-full space-y-4">
+              <div className="flex items-center justify-between border-b border-neutral-800/80 pb-3 mb-2">
                 <div className="flex items-center gap-2 text-emerald-400 font-semibold text-sm">
                   <Scale className="h-4 w-4" />
                   <span>BODY SNAPSHOT</span>
@@ -350,9 +350,9 @@ export default function TodayPage() {
           </Card>
 
           {/* 2. WORKOUT CARD */}
-          <Card className="bg-neutral-900 border-neutral-800 shadow-md">
-            <CardContent className="p-4 flex flex-col justify-between h-full space-y-3">
-              <div className="flex items-center justify-between border-b border-neutral-800 pb-2">
+          <Card className="bg-neutral-900/90 border-neutral-800/90 shadow-lg rounded-2xl">
+            <CardContent className="p-6 sm:p-7 flex flex-col justify-between h-full space-y-4">
+              <div className="flex items-center justify-between border-b border-neutral-800/80 pb-3 mb-2">
                 <div className="flex items-center gap-2 text-yellow-400 font-semibold text-sm">
                   <Dumbbell className="h-4 w-4" />
                   <span>WORKOUT</span>
@@ -421,9 +421,9 @@ export default function TodayPage() {
           </Card>
 
           {/* 3. NUTRITION CARD */}
-          <Card className="bg-neutral-900 border-neutral-800 shadow-md">
-            <CardContent className="p-4 space-y-3">
-              <div className="flex items-center justify-between border-b border-neutral-800 pb-2">
+          <Card className="bg-neutral-900/90 border-neutral-800/90 shadow-lg rounded-2xl">
+            <CardContent className="p-6 sm:p-7 space-y-4">
+              <div className="flex items-center justify-between border-b border-neutral-800/80 pb-3 mb-2">
                 <div className="flex items-center gap-2 text-orange-400 font-semibold text-sm">
                   <Utensils className="h-4 w-4" />
                   <span>NUTRITION</span>
@@ -442,11 +442,11 @@ export default function TodayPage() {
                 </div>
               </div>
 
-              <div className="space-y-3">
+              <div className="space-y-3.5">
                 {/* CALORIES */}
                 <div>
-                  <div className="flex items-center justify-between text-xs mb-1">
-                    <span className="text-neutral-400">Calories</span>
+                  <div className="flex items-center justify-between text-xs mb-1.5">
+                    <span className="text-neutral-400 font-medium">Calories</span>
                     <span className="font-semibold text-white">
                       {calConsumed.toLocaleString()}{" "}
                       <span className="text-neutral-500 font-normal">/ {calTarget ? `${calTarget.toLocaleString()} kcal` : "No target"}</span>
@@ -457,15 +457,15 @@ export default function TodayPage() {
                       value={calConsumed}
                       max={calTarget}
                       indicatorColor="bg-orange-500"
-                      className="h-1.5"
+                      className="h-2"
                     />
                   )}
                 </div>
 
                 {/* PROTEIN */}
                 <div>
-                  <div className="flex items-center justify-between text-xs mb-1">
-                    <span className="text-neutral-400">Protein</span>
+                  <div className="flex items-center justify-between text-xs mb-1.5">
+                    <span className="text-neutral-400 font-medium">Protein</span>
                     <span className="font-semibold text-white">
                       {protConsumed}{" "}
                       <span className="text-neutral-500 font-normal">/ {protTarget ? `${protTarget} g` : "No target"}</span>
@@ -476,13 +476,13 @@ export default function TodayPage() {
                       value={protConsumed}
                       max={protTarget}
                       indicatorColor="bg-red-500"
-                      className="h-1.5"
+                      className="h-2"
                     />
                   )}
                 </div>
 
                 {/* CARBS & FAT */}
-                <div className="flex items-center justify-between text-xs text-neutral-400 pt-1 border-t border-neutral-800/60">
+                <div className="flex items-center justify-between text-xs text-neutral-400 pt-2 border-t border-neutral-800/60">
                   <span>Carbs: <strong className="text-neutral-200">{carbsConsumed} g</strong></span>
                   <span>Fat: <strong className="text-neutral-200">{fatConsumed} g</strong></span>
                   <span>Meals: <strong className="text-neutral-200">{data.nutrition?.meal_count ?? 0}</strong></span>
@@ -492,9 +492,9 @@ export default function TodayPage() {
           </Card>
 
           {/* 4. RECOVERY CARD */}
-          <Card className="bg-neutral-900 border-neutral-800 shadow-md">
-            <CardContent className="p-4 flex flex-col justify-between h-full space-y-3">
-              <div className="flex items-center justify-between border-b border-neutral-800 pb-2">
+          <Card className="bg-neutral-900/90 border-neutral-800/90 shadow-lg rounded-2xl">
+            <CardContent className="p-6 sm:p-7 flex flex-col justify-between h-full space-y-4">
+              <div className="flex items-center justify-between border-b border-neutral-800/80 pb-3 mb-2">
                 <div className="flex items-center gap-2 text-indigo-400 font-semibold text-sm">
                   <Moon className="h-4 w-4" />
                   <span>RECOVERY</span>
@@ -507,30 +507,30 @@ export default function TodayPage() {
               </div>
 
               {data.recovery ? (
-                <div className="grid grid-cols-4 gap-2 text-center pt-1">
-                  <div className="bg-neutral-950/60 p-2 rounded-lg border border-neutral-800">
-                    <span className="text-[10px] text-neutral-400 block">Sleep</span>
-                    <span className="text-xs font-bold text-white">
+                <div className="grid grid-cols-4 gap-2.5 text-center pt-1">
+                  <div className="bg-neutral-950/60 p-2.5 rounded-xl border border-neutral-800">
+                    <span className="text-[10px] text-neutral-400 block font-medium">Sleep</span>
+                    <span className="text-xs font-bold text-white mt-0.5 block">
                       {data.recovery.sleep_duration_minutes
                         ? `${Math.floor(data.recovery.sleep_duration_minutes / 60)}h ${data.recovery.sleep_duration_minutes % 60}m`
                         : "-"}
                     </span>
                   </div>
-                  <div className="bg-neutral-950/60 p-2 rounded-lg border border-neutral-800">
-                    <span className="text-[10px] text-neutral-400 block">Quality</span>
-                    <span className="text-xs font-bold text-indigo-300">
+                  <div className="bg-neutral-950/60 p-2.5 rounded-xl border border-neutral-800">
+                    <span className="text-[10px] text-neutral-400 block font-medium">Quality</span>
+                    <span className="text-xs font-bold text-indigo-300 mt-0.5 block">
                       {data.recovery.sleep_quality ? `${data.recovery.sleep_quality}/5` : "-"}
                     </span>
                   </div>
-                  <div className="bg-neutral-950/60 p-2 rounded-lg border border-neutral-800">
-                    <span className="text-[10px] text-neutral-400 block">Energy</span>
-                    <span className="text-xs font-bold text-emerald-300">
+                  <div className="bg-neutral-950/60 p-2.5 rounded-xl border border-neutral-800">
+                    <span className="text-[10px] text-neutral-400 block font-medium">Energy</span>
+                    <span className="text-xs font-bold text-emerald-300 mt-0.5 block">
                       {data.recovery.energy_score ? `${data.recovery.energy_score}/10` : "-"}
                     </span>
                   </div>
-                  <div className="bg-neutral-950/60 p-2 rounded-lg border border-neutral-800">
-                    <span className="text-[10px] text-neutral-400 block">Stress</span>
-                    <span className="text-xs font-bold text-amber-300">
+                  <div className="bg-neutral-950/60 p-2.5 rounded-xl border border-neutral-800">
+                    <span className="text-[10px] text-neutral-400 block font-medium">Stress</span>
+                    <span className="text-xs font-bold text-amber-300 mt-0.5 block">
                       {data.recovery.stress_score ? `${data.recovery.stress_score}/10` : "-"}
                     </span>
                   </div>
@@ -549,9 +549,9 @@ export default function TodayPage() {
           </Card>
 
           {/* 5. WATER CARD */}
-          <Card className="bg-neutral-900 border-neutral-800 shadow-md md:col-span-2">
-            <CardContent className="p-4 space-y-3">
-              <div className="flex items-center justify-between border-b border-neutral-800 pb-2">
+          <Card className="bg-neutral-900/90 border-neutral-800/90 shadow-lg rounded-2xl md:col-span-2">
+            <CardContent className="p-6 sm:p-7 space-y-4">
+              <div className="flex items-center justify-between border-b border-neutral-800/80 pb-3 mb-2">
                 <div className="flex items-center gap-2 text-blue-400 font-semibold text-sm">
                   <Droplet className="h-4 w-4" />
                   <span>WATER INTAKE</span>
@@ -579,8 +579,8 @@ export default function TodayPage() {
               </div>
 
               <div>
-                <div className="flex items-baseline justify-between text-xs mb-1">
-                  <span className="text-neutral-400">Total Logged</span>
+                <div className="flex items-baseline justify-between text-xs mb-2">
+                  <span className="text-neutral-400 font-medium">Total Logged</span>
                   <span className="text-lg font-bold text-blue-100">
                     {waterTotal >= 1000 ? `${(waterTotal / 1000).toFixed(1)} L` : `${waterTotal} ml`}{" "}
                     <span className="text-xs font-normal text-blue-400">
@@ -593,7 +593,7 @@ export default function TodayPage() {
                     value={waterTotal}
                     max={waterTarget}
                     indicatorColor="bg-blue-500"
-                    className="h-2"
+                    className="h-2.5"
                   />
                 )}
               </div>
@@ -601,11 +601,11 @@ export default function TodayPage() {
           </Card>
 
           {/* 6. DAILY COMPLETION CHECKLIST (Compact Secondary) */}
-          <Card className="bg-neutral-900 border-neutral-800 shadow-md md:col-span-2">
-            <CardContent className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <Card className="bg-neutral-900/90 border-neutral-800/90 shadow-lg rounded-2xl md:col-span-2">
+            <CardContent className="p-6 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
                 <div className="flex items-center gap-2">
-                  <h3 className="text-xs font-semibold text-neutral-300 uppercase tracking-wider">DAILY CHECKLIST</h3>
+                  <h3 className="text-xs font-bold text-neutral-300 uppercase tracking-wider">DAILY CHECKLIST</h3>
                   <span className="text-xs font-bold text-emerald-400 bg-emerald-950 border border-emerald-800 px-2 py-0.5 rounded">
                     {Math.round(Number(data.completion.completion_percent))}%
                   </span>
@@ -616,19 +616,19 @@ export default function TodayPage() {
               </div>
 
               <div className="flex items-center gap-2 flex-wrap">
-                <span className={`px-2.5 py-1 rounded text-xs font-mono flex items-center gap-1.5 ${data.completion.items.weight ? "bg-emerald-950/80 text-emerald-300 border border-emerald-800" : "bg-neutral-950 text-neutral-500 border border-neutral-800"}`}>
+                <span className={`px-2.5 py-1 rounded-lg text-xs font-mono flex items-center gap-1.5 ${data.completion.items.weight ? "bg-emerald-950/80 text-emerald-300 border border-emerald-800" : "bg-neutral-950 text-neutral-500 border border-neutral-800"}`}>
                   {data.completion.items.weight ? "✓" : "—"} Weight
                 </span>
-                <span className={`px-2.5 py-1 rounded text-xs font-mono flex items-center gap-1.5 ${data.completion.items.nutrition ? "bg-orange-950/80 text-orange-300 border border-orange-800" : "bg-neutral-950 text-neutral-500 border border-neutral-800"}`}>
+                <span className={`px-2.5 py-1 rounded-lg text-xs font-mono flex items-center gap-1.5 ${data.completion.items.nutrition ? "bg-orange-950/80 text-orange-300 border border-orange-800" : "bg-neutral-950 text-neutral-500 border border-neutral-800"}`}>
                   {data.completion.items.nutrition ? "✓" : "—"} Nutrition
                 </span>
-                <span className={`px-2.5 py-1 rounded text-xs font-mono flex items-center gap-1.5 ${data.completion.items.recovery ? "bg-indigo-950/80 text-indigo-300 border border-indigo-800" : "bg-neutral-950 text-neutral-500 border border-neutral-800"}`}>
+                <span className={`px-2.5 py-1 rounded-lg text-xs font-mono flex items-center gap-1.5 ${data.completion.items.recovery ? "bg-indigo-950/80 text-indigo-300 border border-indigo-800" : "bg-neutral-950 text-neutral-500 border border-neutral-800"}`}>
                   {data.completion.items.recovery ? "✓" : "—"} Recovery
                 </span>
-                <span className={`px-2.5 py-1 rounded text-xs font-mono flex items-center gap-1.5 ${data.completion.items.water ? "bg-blue-950/80 text-blue-300 border border-blue-800" : "bg-neutral-950 text-neutral-500 border border-neutral-800"}`}>
+                <span className={`px-2.5 py-1 rounded-lg text-xs font-mono flex items-center gap-1.5 ${data.completion.items.water ? "bg-blue-950/80 text-blue-300 border border-blue-800" : "bg-neutral-950 text-neutral-500 border border-neutral-800"}`}>
                   {data.completion.items.water ? "✓" : "—"} Water
                 </span>
-                <span className={`px-2.5 py-1 rounded text-xs font-mono flex items-center gap-1.5 ${data.completion.items.activity ? "bg-teal-950/80 text-teal-300 border border-teal-800" : "bg-neutral-950 text-neutral-500 border border-neutral-800"}`}>
+                <span className={`px-2.5 py-1 rounded-lg text-xs font-mono flex items-center gap-1.5 ${data.completion.items.activity ? "bg-teal-950/80 text-teal-300 border border-teal-800" : "bg-neutral-950 text-neutral-500 border border-neutral-800"}`}>
                   {data.completion.items.activity ? "✓" : "—"} Activity
                 </span>
               </div>
