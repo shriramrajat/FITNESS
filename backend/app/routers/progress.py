@@ -46,33 +46,46 @@ router = APIRouter()
 
 def _get_canonical_weights(db: Session, start_date: Optional[datetime.date] = None, end_date: Optional[datetime.date] = None) -> Dict[datetime.date, Decimal]:
     """Returns a dict of date -> canonical weight_kg."""
+    subq_min_time = select(WeightEntry.date, func.min(WeightEntry.logged_at).label("min_logged")).group_by(WeightEntry.date)
+    if start_date:
+        subq_min_time = subq_min_time.where(WeightEntry.date >= start_date)
+    if end_date:
+        subq_min_time = subq_min_time.where(WeightEntry.date <= end_date)
+    subq_min_time_aliased = subq_min_time.subquery()
+
+    subq_min_id = select(
+        WeightEntry.date,
+        func.min(WeightEntry.id).label("min_id")
+    ).join(
+        subq_min_time_aliased,
+        (WeightEntry.date == subq_min_time_aliased.c.date) & (WeightEntry.logged_at == subq_min_time_aliased.c.min_logged)
+    ).group_by(WeightEntry.date).subquery()
+
     stmt = (
         select(WeightEntry)
-        .distinct(WeightEntry.date)
-        .order_by(WeightEntry.date.desc(), WeightEntry.logged_at.asc())
+        .join(subq_min_id, WeightEntry.id == subq_min_id.c.min_id)
+        .order_by(WeightEntry.date.asc())
     )
-    if start_date:
-        stmt = stmt.where(WeightEntry.date >= start_date)
-    if end_date:
-        stmt = stmt.where(WeightEntry.date <= end_date)
 
     entries = db.execute(stmt).scalars().all()
-    # DISTINCT ON sorts by date DESC. We want ascending for processing usually.
-    entries.reverse()
     return {w.date if isinstance(w.date, datetime.date) else w.date.date(): w.weight_kg for w in entries}
 
 
 def _get_latest_canonical_weight(db: Session, before_or_on: Optional[datetime.date] = None) -> Optional[Decimal]:
     """Helper to get the latest canonical weight available, optionally capped by date."""
-    stmt = (
-        select(WeightEntry)
-        .distinct(WeightEntry.date)
-        .order_by(WeightEntry.date.desc(), WeightEntry.logged_at.asc())
-    )
+    stmt_date = select(func.max(WeightEntry.date))
     if before_or_on:
-        stmt = stmt.where(WeightEntry.date <= before_or_on)
-        
-    entry = db.execute(stmt.limit(1)).scalar_one_or_none()
+        stmt_date = stmt_date.where(WeightEntry.date <= before_or_on)
+    max_date = db.execute(stmt_date).scalar()
+    if not max_date:
+        return None
+
+    entry = db.execute(
+        select(WeightEntry)
+        .where(WeightEntry.date == max_date)
+        .order_by(WeightEntry.logged_at.asc(), WeightEntry.id.asc())
+        .limit(1)
+    ).scalar_one_or_none()
     return entry.weight_kg if entry else None
 
 

@@ -49,7 +49,7 @@ def _get_canonical_weight(db: Session, target_date: datetime.date) -> WeightEntr
     return db.execute(
         select(WeightEntry)
         .where(WeightEntry.date == max_date)
-        .order_by(WeightEntry.logged_at.asc())
+        .order_by(WeightEntry.logged_at.asc(), WeightEntry.id.asc())
         .limit(1)
     ).scalar_one_or_none()
 

@@ -66,7 +66,7 @@ def get_canonical_daily_weight(
     canonical = db.execute(
         select(WeightEntry)
         .where(WeightEntry.date == date)
-        .order_by(WeightEntry.logged_at.asc())
+        .order_by(WeightEntry.logged_at.asc(), WeightEntry.id.asc())
         .limit(1)
     ).scalar_one_or_none()
 
@@ -98,18 +98,26 @@ def get_weight_history(
     if start_date and end_date and start_date > end_date:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "start_date must not be after end_date.")
 
-    # In PostgreSQL, we can use DISTINCT ON to easily grab the first reading per day
-    # Or we can do a subquery grouping. DISTINCT ON is cleanest in Postgres.
-    subq = select(WeightEntry.date, func.min(WeightEntry.logged_at).label("min_logged")).group_by(WeightEntry.date)
+    # Find minimum logged_at per date
+    subq_min_time = select(WeightEntry.date, func.min(WeightEntry.logged_at).label("min_logged")).group_by(WeightEntry.date)
     if start_date:
-        subq = subq.where(WeightEntry.date >= start_date)
+        subq_min_time = subq_min_time.where(WeightEntry.date >= start_date)
     if end_date:
-        subq = subq.where(WeightEntry.date <= end_date)
-    subq_aliased = subq.subquery()
+        subq_min_time = subq_min_time.where(WeightEntry.date <= end_date)
+    subq_min_time_aliased = subq_min_time.subquery()
+
+    # Break ties on identical min_logged timestamp using min id
+    subq_min_id = select(
+        WeightEntry.date,
+        func.min(WeightEntry.id).label("min_id")
+    ).join(
+        subq_min_time_aliased,
+        (WeightEntry.date == subq_min_time_aliased.c.date) & (WeightEntry.logged_at == subq_min_time_aliased.c.min_logged)
+    ).group_by(WeightEntry.date).subquery()
 
     stmt = (
         select(WeightEntry)
-        .join(subq_aliased, (WeightEntry.date == subq_aliased.c.date) & (WeightEntry.logged_at == subq_aliased.c.min_logged))
+        .join(subq_min_id, WeightEntry.id == subq_min_id.c.min_id)
         .order_by(WeightEntry.date.asc())
     )
 
