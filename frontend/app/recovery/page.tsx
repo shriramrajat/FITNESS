@@ -332,7 +332,7 @@ export default function RecoveryPage() {
           
           {/* SECTION 1: RECOVERY FAST CHECK-IN */}
           <Card className="bg-neutral-900/90 border-neutral-800/90 md:col-span-1 shadow-lg rounded-2xl">
-            <CardContent className="p-6 sm:p-7 space-y-6">
+            <CardContent className="p-5 sm:p-7 space-y-6">
               <div className="flex items-center justify-between pb-4 border-b border-neutral-800/80 mb-2">
                 <div className="flex items-center gap-2.5 text-indigo-400 font-bold text-base">
                   <Moon className="h-5 w-5" />
@@ -447,7 +447,7 @@ export default function RecoveryPage() {
 
           {/* SECTION 2: HYDRATION / WATER */}
           <Card className="bg-neutral-900/90 border-neutral-800/90 md:col-span-1 shadow-lg flex flex-col justify-between rounded-2xl">
-            <CardContent className="p-6 sm:p-7 space-y-6">
+            <CardContent className="p-5 sm:p-7 space-y-6">
               <div className="flex items-center justify-between pb-4 border-b border-neutral-800/80 mb-2">
                 <div className="flex items-center gap-2.5 text-blue-400 font-bold text-base">
                   <Droplet className="h-5 w-5" />

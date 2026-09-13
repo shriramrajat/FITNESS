@@ -348,7 +348,7 @@ export default function SettingsPage() {
         
         {/* SECTION 1: PROFILE */}
         <Card className="bg-neutral-900/90 border-neutral-800/90 shadow-lg rounded-2xl overflow-hidden">
-          <CardContent className="p-6 sm:p-8 space-y-6">
+          <CardContent className="p-5 sm:p-8 space-y-6">
             <div className="flex items-center gap-2.5 text-indigo-400 font-bold text-xs uppercase tracking-wider pb-3 border-b border-neutral-800/80">
               <User className="h-4 w-4" />
               <span>PROFILE DETAILS</span>
@@ -414,7 +414,7 @@ export default function SettingsPage() {
 
         {/* SECTION 2: BODY & GOALS */}
         <Card className="bg-neutral-900/90 border-neutral-800/90 shadow-lg rounded-2xl overflow-hidden">
-          <CardContent className="p-6 sm:p-8 space-y-6">
+          <CardContent className="p-5 sm:p-8 space-y-6">
             <div className="flex items-center gap-2.5 text-emerald-400 font-bold text-xs uppercase tracking-wider pb-3 border-b border-neutral-800/80">
               <Scale className="h-4 w-4" />
               <span>BODY & GOALS</span>
@@ -477,7 +477,7 @@ export default function SettingsPage() {
 
         {/* SECTION 3: DAILY TARGETS */}
         <Card className="bg-neutral-900/90 border-neutral-800/90 shadow-lg rounded-2xl overflow-hidden">
-          <CardContent className="p-6 sm:p-8 space-y-6">
+          <CardContent className="p-5 sm:p-8 space-y-6">
             <div className="flex items-center gap-2.5 text-orange-400 font-bold text-xs uppercase tracking-wider pb-3 border-b border-neutral-800/80">
               <Target className="h-4 w-4" />
               <span>DAILY TARGETS</span>
@@ -534,7 +534,7 @@ export default function SettingsPage() {
 
         {/* SECTION 4: PREFERENCES */}
         <Card className="bg-neutral-900/90 border-neutral-800/90 shadow-lg rounded-2xl overflow-hidden">
-          <CardContent className="p-6 sm:p-8 space-y-6">
+          <CardContent className="p-5 sm:p-8 space-y-6">
             <div className="flex items-center gap-2.5 text-teal-400 font-bold text-xs uppercase tracking-wider pb-3 border-b border-neutral-800/80">
               <Sliders className="h-4 w-4" />
               <span>PREFERENCES</span>

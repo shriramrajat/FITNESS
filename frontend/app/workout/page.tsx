@@ -451,7 +451,7 @@ function WorkoutContent() {
         <div className="space-y-6">
           {/* TIMER & FINISH HEADER CARD */}
           <Card className="border-emerald-800/60 bg-emerald-950/20 backdrop-blur rounded-2xl shadow-lg">
-            <CardContent className="p-6 sm:p-7 flex items-center justify-between">
+            <CardContent className="p-5 sm:p-7 flex items-center justify-between">
               <div className="flex items-center gap-4">
                 <div className="p-3 rounded-2xl bg-emerald-900/40 border border-emerald-700/60">
                   <Timer className="h-6 w-6 text-emerald-400 animate-pulse" />

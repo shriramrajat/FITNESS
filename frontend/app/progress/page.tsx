@@ -351,7 +351,7 @@ export default function ProgressPage() {
         <CardHeader className="pb-4 border-b border-neutral-800/80 mb-6">
           <CardTitle className="text-base font-semibold text-white">TARGET PROGRESS</CardTitle>
         </CardHeader>
-        <CardContent className="p-6 sm:p-7 pt-0">
+        <CardContent className="p-5 sm:p-7 pt-0">
           {targetWeight != null ? (
             <div className="space-y-5">
               <div className="flex items-center justify-between text-sm">
@@ -405,7 +405,7 @@ export default function ProgressPage() {
         <CardHeader className="pb-4 border-b border-neutral-800/80 mb-6">
           <CardTitle className="text-base font-semibold text-white">WEIGHT HISTORY</CardTitle>
         </CardHeader>
-        <CardContent className="p-6 sm:p-7 pt-0">
+        <CardContent className="p-5 sm:p-7 pt-0">
           {history.length > 0 ? (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">

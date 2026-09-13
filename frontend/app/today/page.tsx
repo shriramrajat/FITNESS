@@ -298,7 +298,7 @@ export default function TodayPage() {
 
           {/* 1. BODY SNAPSHOT */}
           <Card className="bg-neutral-900/90 border-neutral-800/90 shadow-lg rounded-2xl">
-            <CardContent className="p-6 sm:p-7 flex flex-col justify-between h-full space-y-4">
+            <CardContent className="p-5 sm:p-7 flex flex-col justify-between h-full space-y-4">
               <div className="flex items-center justify-between border-b border-neutral-800/80 pb-3 mb-2">
                 <div className="flex items-center gap-2 text-emerald-400 font-semibold text-sm">
                   <Scale className="h-4 w-4" />
@@ -351,7 +351,7 @@ export default function TodayPage() {
 
           {/* 2. WORKOUT CARD */}
           <Card className="bg-neutral-900/90 border-neutral-800/90 shadow-lg rounded-2xl">
-            <CardContent className="p-6 sm:p-7 flex flex-col justify-between h-full space-y-4">
+            <CardContent className="p-5 sm:p-7 flex flex-col justify-between h-full space-y-4">
               <div className="flex items-center justify-between border-b border-neutral-800/80 pb-3 mb-2">
                 <div className="flex items-center gap-2 text-yellow-400 font-semibold text-sm">
                   <Dumbbell className="h-4 w-4" />
@@ -422,7 +422,7 @@ export default function TodayPage() {
 
           {/* 3. NUTRITION CARD */}
           <Card className="bg-neutral-900/90 border-neutral-800/90 shadow-lg rounded-2xl">
-            <CardContent className="p-6 sm:p-7 space-y-4">
+            <CardContent className="p-5 sm:p-7 space-y-4">
               <div className="flex items-center justify-between border-b border-neutral-800/80 pb-3 mb-2">
                 <div className="flex items-center gap-2 text-orange-400 font-semibold text-sm">
                   <Utensils className="h-4 w-4" />
@@ -493,7 +493,7 @@ export default function TodayPage() {
 
           {/* 4. RECOVERY CARD */}
           <Card className="bg-neutral-900/90 border-neutral-800/90 shadow-lg rounded-2xl">
-            <CardContent className="p-6 sm:p-7 flex flex-col justify-between h-full space-y-4">
+            <CardContent className="p-5 sm:p-7 flex flex-col justify-between h-full space-y-4">
               <div className="flex items-center justify-between border-b border-neutral-800/80 pb-3 mb-2">
                 <div className="flex items-center gap-2 text-indigo-400 font-semibold text-sm">
                   <Moon className="h-4 w-4" />
@@ -550,7 +550,7 @@ export default function TodayPage() {
 
           {/* 5. WATER CARD */}
           <Card className="bg-neutral-900/90 border-neutral-800/90 shadow-lg rounded-2xl md:col-span-2">
-            <CardContent className="p-6 sm:p-7 space-y-4">
+            <CardContent className="p-5 sm:p-7 space-y-4">
               <div className="flex items-center justify-between border-b border-neutral-800/80 pb-3 mb-2">
                 <div className="flex items-center gap-2 text-blue-400 font-semibold text-sm">
                   <Droplet className="h-4 w-4" />
@@ -602,7 +602,7 @@ export default function TodayPage() {
 
           {/* 6. DAILY COMPLETION CHECKLIST (Compact Secondary) */}
           <Card className="bg-neutral-900/90 border-neutral-800/90 shadow-lg rounded-2xl md:col-span-2">
-            <CardContent className="p-6 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <CardContent className="p-5 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
                 <div className="flex items-center gap-2">
                   <h3 className="text-xs font-bold text-neutral-300 uppercase tracking-wider">DAILY CHECKLIST</h3>
