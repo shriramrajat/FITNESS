@@ -14,9 +14,21 @@ export interface WeightEntryResponse {
   notes: string | null;
 }
 
+export interface DailyWeightHistoryResponse {
+  date: string;
+  weight_kg: number;
+}
+
 export const weightApi = {
   getCanonicalWeight: (date: string) =>
     api.get<CanonicalWeightResponse>('/api/weight/daily', { params: { date } }),
+
+  getWeightHistory: (startDate?: string, endDate?: string) => {
+    const params: Record<string, string> = {};
+    if (startDate) params.start_date = startDate;
+    if (endDate) params.end_date = endDate;
+    return api.get<DailyWeightHistoryResponse[]>('/api/weight/history', { params });
+  },
 
   getWeightEntries: (date?: string) => {
     const params: Record<string, string> = {};
