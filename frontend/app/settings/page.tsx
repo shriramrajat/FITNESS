@@ -302,22 +302,22 @@ export default function SettingsPage() {
   }
 
   return (
-    <div className="space-y-6 max-w-4xl mx-auto pb-12 animate-in fade-in duration-500">
+    <div className="space-y-8 max-w-4xl mx-auto pb-16 px-1 sm:px-0 animate-in fade-in duration-500">
       
       {/* HEADER */}
-      <div className="pb-3 border-b border-neutral-800">
+      <div className="pb-4 border-b border-neutral-800/80">
         {isFirstTimeSetup ? (
           <div>
-            <span className="text-xs font-bold text-indigo-400 uppercase tracking-widest block mb-1">FITNESS OS</span>
-            <h1 className="text-2xl font-bold tracking-tight text-white">SET UP YOUR PROFILE</h1>
-            <p className="text-xs text-neutral-400 mt-1">
+            <span className="text-xs font-bold text-indigo-400 uppercase tracking-widest block mb-1.5">FITNESS OS</span>
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">SET UP YOUR PROFILE</h1>
+            <p className="text-sm text-neutral-400 mt-1">
               Configure your essential targets to get started in under 2 minutes.
             </p>
           </div>
         ) : (
           <div>
-            <h1 className="text-2xl font-bold tracking-tight text-white">SETTINGS</h1>
-            <p className="text-xs text-neutral-400 mt-0.5">
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">SETTINGS</h1>
+            <p className="text-sm text-neutral-400 mt-1">
               Manage personal details, body goals, daily targets & preferences
             </p>
           </div>
@@ -326,66 +326,66 @@ export default function SettingsPage() {
 
       {/* ERROR & SUCCESS MESSAGES */}
       {error && (
-        <div className="flex items-center justify-between bg-red-950/50 border border-red-800 text-red-300 px-4 py-3 rounded-lg text-sm">
-          <div className="flex items-center gap-2">
+        <div className="flex items-center justify-between bg-red-950/50 border border-red-800/80 text-red-300 px-4 py-3.5 rounded-xl text-sm shadow-sm">
+          <div className="flex items-center gap-2.5">
             <AlertCircle className="h-4 w-4 shrink-0 text-red-400" />
             <span>{error}</span>
           </div>
-          <button type="button" onClick={() => setError(null)} className="text-xs text-neutral-400 hover:text-white">
+          <button type="button" onClick={() => setError(null)} className="text-xs text-neutral-400 hover:text-white font-medium ml-3">
             Dismiss
           </button>
         </div>
       )}
 
       {successMessage && (
-        <div className="flex items-center gap-2 bg-emerald-950/50 border border-emerald-800 text-emerald-300 px-4 py-3 rounded-lg text-sm font-medium animate-in fade-in">
+        <div className="flex items-center gap-2.5 bg-emerald-950/50 border border-emerald-800/80 text-emerald-300 px-4 py-3.5 rounded-xl text-sm font-medium shadow-sm animate-in fade-in">
           <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
           <span>✓ {successMessage}</span>
         </div>
       )}
 
-      <form onSubmit={handleSave} className="space-y-6">
+      <form onSubmit={handleSave} className="space-y-8">
         
         {/* SECTION 1: PROFILE */}
-        <Card className="bg-neutral-900 border-neutral-800 shadow-md">
-          <CardContent className="p-5 space-y-4">
-            <div className="flex items-center gap-2 text-indigo-400 font-semibold text-base pb-2 border-b border-neutral-800">
-              <User className="h-5 w-5" />
+        <Card className="bg-neutral-900/90 border-neutral-800/90 shadow-lg rounded-2xl overflow-hidden">
+          <CardContent className="p-6 sm:p-8 space-y-6">
+            <div className="flex items-center gap-2.5 text-indigo-400 font-bold text-xs uppercase tracking-wider pb-3 border-b border-neutral-800/80">
+              <User className="h-4 w-4" />
               <span>PROFILE DETAILS</span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="space-y-1.5">
-                <label className="text-xs font-medium text-neutral-300 block">Name *</label>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+              <div className="space-y-2">
+                <label className="text-xs font-semibold text-neutral-300 tracking-wide block">Name *</label>
                 <Input
                   name="name"
                   placeholder="John Doe"
                   value={profile?.name || ""}
                   onChange={handleProfileChange}
                   required
-                  className="bg-neutral-950 border-neutral-800 text-white"
+                  className="h-11 px-3.5 bg-neutral-950 border-neutral-800 text-white text-sm focus:border-indigo-500/80 focus:ring-1 focus:ring-indigo-500/50 rounded-lg"
                 />
               </div>
 
-              <div className="space-y-1.5">
-                <label className="text-xs font-medium text-neutral-300 block">Date of Birth *</label>
+              <div className="space-y-2">
+                <label className="text-xs font-semibold text-neutral-300 tracking-wide block">Date of Birth *</label>
                 <Input
                   type="date"
                   name="date_of_birth"
                   value={profile?.date_of_birth || ""}
                   onChange={handleProfileChange}
                   required
-                  className="bg-neutral-950 border-neutral-800 text-white"
+                  className="h-11 px-3.5 bg-neutral-950 border-neutral-800 text-white text-sm focus:border-indigo-500/80 focus:ring-1 focus:ring-indigo-500/50 rounded-lg"
                 />
               </div>
 
-              <div className="space-y-1.5">
-                <label className="text-xs font-medium text-neutral-300 block">Sex *</label>
+              <div className="space-y-2">
+                <label className="text-xs font-semibold text-neutral-300 tracking-wide block">Sex *</label>
                 <select
                   name="sex"
                   value={profile?.sex || "male"}
                   onChange={handleProfileChange}
-                  className="w-full bg-neutral-950 border border-neutral-800 rounded-md h-10 px-3 text-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-600"
+                  className="w-full bg-neutral-950 border border-neutral-800 rounded-lg h-11 px-3.5 text-white text-sm focus:outline-none focus:border-indigo-500/80 focus:ring-1 focus:ring-indigo-500/50 transition-colors"
                 >
                   <option value="male">Male</option>
                   <option value="female">Female</option>
@@ -393,8 +393,8 @@ export default function SettingsPage() {
                 </select>
               </div>
 
-              <div className="space-y-1.5">
-                <label className="text-xs font-medium text-neutral-300 block">Height (cm) *</label>
+              <div className="space-y-2">
+                <label className="text-xs font-semibold text-neutral-300 tracking-wide block">Height (cm) *</label>
                 <Input
                   type="number"
                   step="0.1"
@@ -405,7 +405,7 @@ export default function SettingsPage() {
                   value={profile?.height_cm || ""}
                   onChange={handleProfileChange}
                   required
-                  className="bg-neutral-950 border-neutral-800 text-white"
+                  className="h-11 px-3.5 bg-neutral-950 border-neutral-800 text-white text-sm focus:border-indigo-500/80 focus:ring-1 focus:ring-indigo-500/50 rounded-lg"
                 />
               </div>
             </div>
@@ -413,16 +413,16 @@ export default function SettingsPage() {
         </Card>
 
         {/* SECTION 2: BODY & GOALS */}
-        <Card className="bg-neutral-900 border-neutral-800 shadow-md">
-          <CardContent className="p-5 space-y-4">
-            <div className="flex items-center gap-2 text-emerald-400 font-semibold text-base pb-2 border-b border-neutral-800">
-              <Scale className="h-5 w-5" />
+        <Card className="bg-neutral-900/90 border-neutral-800/90 shadow-lg rounded-2xl overflow-hidden">
+          <CardContent className="p-6 sm:p-8 space-y-6">
+            <div className="flex items-center gap-2.5 text-emerald-400 font-bold text-xs uppercase tracking-wider pb-3 border-b border-neutral-800/80">
+              <Scale className="h-4 w-4" />
               <span>BODY & GOALS</span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div className="space-y-1.5">
-                <label className="text-xs font-medium text-neutral-300 block">Current Weight (kg) *</label>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
+              <div className="space-y-2">
+                <label className="text-xs font-semibold text-neutral-300 tracking-wide block">Current Weight (kg) *</label>
                 <Input
                   type="number"
                   step="0.1"
@@ -436,13 +436,13 @@ export default function SettingsPage() {
                     setError(null)
                   }}
                   required
-                  className="bg-neutral-950 border-neutral-800 text-white font-semibold text-emerald-200"
+                  className="h-11 px-3.5 bg-neutral-950 border-neutral-800 text-white text-sm font-semibold text-emerald-300 focus:border-emerald-500/80 focus:ring-1 focus:ring-emerald-500/50 rounded-lg"
                 />
-                <span className="text-[10px] text-neutral-500 block">Saved to WeightEntry (single source of truth)</span>
+                <span className="text-[11px] text-neutral-500 block pt-0.5">Saved to WeightEntry (single source of truth)</span>
               </div>
 
-              <div className="space-y-1.5">
-                <label className="text-xs font-medium text-neutral-300 block">Target Weight (kg) *</label>
+              <div className="space-y-2">
+                <label className="text-xs font-semibold text-neutral-300 tracking-wide block">Target Weight (kg) *</label>
                 <Input
                   type="number"
                   step="0.1"
@@ -453,17 +453,17 @@ export default function SettingsPage() {
                   value={profile?.target_weight_kg || ""}
                   onChange={handleProfileChange}
                   required
-                  className="bg-neutral-950 border-neutral-800 text-white"
+                  className="h-11 px-3.5 bg-neutral-950 border-neutral-800 text-white text-sm focus:border-indigo-500/80 focus:ring-1 focus:ring-indigo-500/50 rounded-lg"
                 />
               </div>
 
-              <div className="space-y-1.5">
-                <label className="text-xs font-medium text-neutral-300 block">Primary Goal *</label>
+              <div className="space-y-2">
+                <label className="text-xs font-semibold text-neutral-300 tracking-wide block">Primary Goal *</label>
                 <select
                   name="primary_goal"
                   value={profile?.primary_goal || "fat_loss"}
                   onChange={handleProfileChange}
-                  className="w-full bg-neutral-950 border border-neutral-800 rounded-md h-10 px-3 text-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-600"
+                  className="w-full bg-neutral-950 border border-neutral-800 rounded-lg h-11 px-3.5 text-white text-sm focus:outline-none focus:border-indigo-500/80 focus:ring-1 focus:ring-indigo-500/50 transition-colors"
                 >
                   <option value="fat_loss">Fat Loss</option>
                   <option value="muscle_gain">Muscle Gain</option>
@@ -476,16 +476,16 @@ export default function SettingsPage() {
         </Card>
 
         {/* SECTION 3: DAILY TARGETS */}
-        <Card className="bg-neutral-900 border-neutral-800 shadow-md">
-          <CardContent className="p-5 space-y-4">
-            <div className="flex items-center gap-2 text-orange-400 font-semibold text-base pb-2 border-b border-neutral-800">
-              <Target className="h-5 w-5" />
+        <Card className="bg-neutral-900/90 border-neutral-800/90 shadow-lg rounded-2xl overflow-hidden">
+          <CardContent className="p-6 sm:p-8 space-y-6">
+            <div className="flex items-center gap-2.5 text-orange-400 font-bold text-xs uppercase tracking-wider pb-3 border-b border-neutral-800/80">
+              <Target className="h-4 w-4" />
               <span>DAILY TARGETS</span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div className="space-y-1.5">
-                <label className="text-xs font-medium text-neutral-300 block">Daily Calories (kcal) *</label>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
+              <div className="space-y-2">
+                <label className="text-xs font-semibold text-neutral-300 tracking-wide block">Daily Calories (kcal) *</label>
                 <Input
                   type="number"
                   min={1}
@@ -495,12 +495,12 @@ export default function SettingsPage() {
                   value={profile?.daily_calorie_target || ""}
                   onChange={handleProfileChange}
                   required
-                  className="bg-neutral-950 border-neutral-800 text-white"
+                  className="h-11 px-3.5 bg-neutral-950 border-neutral-800 text-white text-sm focus:border-indigo-500/80 focus:ring-1 focus:ring-indigo-500/50 rounded-lg"
                 />
               </div>
 
-              <div className="space-y-1.5">
-                <label className="text-xs font-medium text-neutral-300 block">Protein Target (g) *</label>
+              <div className="space-y-2">
+                <label className="text-xs font-semibold text-neutral-300 tracking-wide block">Protein Target (g) *</label>
                 <Input
                   type="number"
                   min={1}
@@ -510,12 +510,12 @@ export default function SettingsPage() {
                   value={profile?.daily_protein_target_g || ""}
                   onChange={handleProfileChange}
                   required
-                  className="bg-neutral-950 border-neutral-800 text-white"
+                  className="h-11 px-3.5 bg-neutral-950 border-neutral-800 text-white text-sm focus:border-indigo-500/80 focus:ring-1 focus:ring-indigo-500/50 rounded-lg"
                 />
               </div>
 
-              <div className="space-y-1.5">
-                <label className="text-xs font-medium text-neutral-300 block">Water Target (ml) *</label>
+              <div className="space-y-2">
+                <label className="text-xs font-semibold text-neutral-300 tracking-wide block">Water Target (ml) *</label>
                 <Input
                   type="number"
                   min={1}
@@ -525,7 +525,7 @@ export default function SettingsPage() {
                   value={profile?.daily_water_target_ml || ""}
                   onChange={handleProfileChange}
                   required
-                  className="bg-neutral-950 border-neutral-800 text-white"
+                  className="h-11 px-3.5 bg-neutral-950 border-neutral-800 text-white text-sm focus:border-indigo-500/80 focus:ring-1 focus:ring-indigo-500/50 rounded-lg"
                 />
               </div>
             </div>
@@ -533,21 +533,21 @@ export default function SettingsPage() {
         </Card>
 
         {/* SECTION 4: PREFERENCES */}
-        <Card className="bg-neutral-900 border-neutral-800 shadow-md">
-          <CardContent className="p-5 space-y-4">
-            <div className="flex items-center gap-2 text-teal-400 font-semibold text-base pb-2 border-b border-neutral-800">
-              <Sliders className="h-5 w-5" />
+        <Card className="bg-neutral-900/90 border-neutral-800/90 shadow-lg rounded-2xl overflow-hidden">
+          <CardContent className="p-6 sm:p-8 space-y-6">
+            <div className="flex items-center gap-2.5 text-teal-400 font-bold text-xs uppercase tracking-wider pb-3 border-b border-neutral-800/80">
+              <Sliders className="h-4 w-4" />
               <span>PREFERENCES</span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
-              <div className="space-y-1.5">
-                <label className="text-xs font-medium text-neutral-300 block">Activity Level</label>
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-6">
+              <div className="space-y-2">
+                <label className="text-xs font-semibold text-neutral-300 tracking-wide block">Activity Level</label>
                 <select
                   name="activity_level"
                   value={profile?.activity_level || "moderately_active"}
                   onChange={handleProfileChange}
-                  className="w-full bg-neutral-950 border border-neutral-800 rounded-md h-10 px-3 text-white text-xs focus:outline-none focus:ring-2 focus:ring-indigo-600"
+                  className="w-full bg-neutral-950 border border-neutral-800 rounded-lg h-11 px-3.5 text-white text-sm focus:outline-none focus:border-indigo-500/80 focus:ring-1 focus:ring-indigo-500/50 transition-colors"
                 >
                   <option value="sedentary">Sedentary</option>
                   <option value="lightly_active">Lightly Active</option>
@@ -557,8 +557,8 @@ export default function SettingsPage() {
                 </select>
               </div>
 
-              <div className="space-y-1.5">
-                <label className="text-xs font-medium text-neutral-300 block">Training Days / Week</label>
+              <div className="space-y-2">
+                <label className="text-xs font-semibold text-neutral-300 tracking-wide block">Training Days / Week</label>
                 <Input
                   type="number"
                   min={1}
@@ -568,17 +568,17 @@ export default function SettingsPage() {
                   value={profile?.training_days_per_week || 5}
                   onChange={handleProfileChange}
                   required
-                  className="bg-neutral-950 border-neutral-800 text-white text-xs"
+                  className="h-11 px-3.5 bg-neutral-950 border-neutral-800 text-white text-sm focus:border-indigo-500/80 focus:ring-1 focus:ring-indigo-500/50 rounded-lg"
                 />
               </div>
 
-              <div className="space-y-1.5">
-                <label className="text-xs font-medium text-neutral-300 block">Workout Preference</label>
+              <div className="space-y-2">
+                <label className="text-xs font-semibold text-neutral-300 tracking-wide block">Workout Preference</label>
                 <select
                   name="workout_preference"
                   value={profile?.workout_preference || "mixed"}
                   onChange={handleProfileChange}
-                  className="w-full bg-neutral-950 border border-neutral-800 rounded-md h-10 px-3 text-white text-xs focus:outline-none focus:ring-2 focus:ring-indigo-600"
+                  className="w-full bg-neutral-950 border border-neutral-800 rounded-lg h-11 px-3.5 text-white text-sm focus:outline-none focus:border-indigo-500/80 focus:ring-1 focus:ring-indigo-500/50 transition-colors"
                 >
                   <option value="bodyweight">Bodyweight</option>
                   <option value="weights">Weights</option>
@@ -586,13 +586,13 @@ export default function SettingsPage() {
                 </select>
               </div>
 
-              <div className="space-y-1.5">
-                <label className="text-xs font-medium text-neutral-300 block">Display Unit</label>
+              <div className="space-y-2">
+                <label className="text-xs font-semibold text-neutral-300 tracking-wide block">Display Unit</label>
                 <select
                   name="display_unit"
                   value={profile?.display_unit || "metric"}
                   onChange={handleProfileChange}
-                  className="w-full bg-neutral-950 border border-neutral-800 rounded-md h-10 px-3 text-white text-xs focus:outline-none focus:ring-2 focus:ring-indigo-600"
+                  className="w-full bg-neutral-950 border border-neutral-800 rounded-lg h-11 px-3.5 text-white text-sm focus:outline-none focus:border-indigo-500/80 focus:ring-1 focus:ring-indigo-500/50 transition-colors"
                 >
                   <option value="metric">Metric (kg, cm)</option>
                   <option value="imperial">Imperial (lbs, in)</option>
@@ -603,12 +603,12 @@ export default function SettingsPage() {
         </Card>
 
         {/* SUBMIT ACTION */}
-        <div className="flex justify-end pt-2">
+        <div className="flex justify-end pt-4 pb-2">
           {isFirstTimeSetup ? (
             <Button
               type="submit"
               disabled={saving}
-              className="bg-indigo-600 hover:bg-indigo-500 text-white font-bold h-12 px-8 text-base shadow-lg shadow-indigo-950/60"
+              className="bg-indigo-600 hover:bg-indigo-500 text-white font-bold h-12 px-8 text-base shadow-xl shadow-indigo-950/60 rounded-xl transition-all"
             >
               {saving ? "SAVING..." : "SAVE & CONTINUE"}
               <ArrowRight className="h-5 w-5 ml-2" />
@@ -617,7 +617,7 @@ export default function SettingsPage() {
             <Button
               type="submit"
               disabled={saving}
-              className="bg-indigo-600 hover:bg-indigo-500 text-white font-bold h-11 px-6 shadow-md shadow-indigo-950/50"
+              className="bg-indigo-600 hover:bg-indigo-500 text-white font-bold h-12 px-8 text-sm shadow-xl shadow-indigo-950/60 rounded-xl transition-all"
             >
               <Save className="h-4 w-4 mr-2" />
               {saving ? "SAVING..." : "SAVE CHANGES"}
@@ -629,3 +629,4 @@ export default function SettingsPage() {
     </div>
   )
 }
+
