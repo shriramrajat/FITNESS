@@ -370,14 +370,14 @@ export default function ProgressPage() {
 
               <div className="flex items-center justify-between text-xs pt-1">
                 <span className="text-neutral-400">
-                  {changeKg != null ? `${Math.abs(changeKg).toFixed(1)} kg ${changeKg < 0 ? "lost" : "gained"}` : "—"}
+                  {changeKg != null ? `${Math.abs(Number(changeKg)).toFixed(1)} kg ${Number(changeKg) < 0 ? "lost" : "gained"}` : "—"}
                 </span>
                 <span className="text-neutral-200 font-semibold">
                   {remainingKg != null ? (
-                    remainingKg > 0
-                      ? `${remainingKg.toFixed(1)} kg to lose`
-                      : remainingKg < 0
-                      ? `${Math.abs(remainingKg).toFixed(1)} kg to gain`
+                    Number(remainingKg) > 0
+                      ? `${Number(remainingKg).toFixed(1)} kg to lose`
+                      : Number(remainingKg) < 0
+                      ? `${Math.abs(Number(remainingKg)).toFixed(1)} kg to gain`
                       : "Target weight reached!"
                   ) : "—"}
                 </span>

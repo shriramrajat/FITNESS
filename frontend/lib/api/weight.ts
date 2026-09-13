@@ -23,11 +23,16 @@ export const weightApi = {
   getCanonicalWeight: (date: string) =>
     api.get<CanonicalWeightResponse>('/api/weight/daily', { params: { date } }),
 
-  getWeightHistory: (startDate?: string, endDate?: string) => {
+  getWeightHistory: async (startDate?: string, endDate?: string) => {
     const params: Record<string, string> = {};
     if (startDate) params.start_date = startDate;
     if (endDate) params.end_date = endDate;
-    return api.get<DailyWeightHistoryResponse[]>('/api/weight/history', { params });
+    const res = await api.get<DailyWeightHistoryResponse[]>('/api/weight/history', { params });
+    if (!Array.isArray(res)) return res;
+    return res.map((item) => ({
+      ...item,
+      weight_kg: item.weight_kg != null && (item.weight_kg as unknown) !== '' ? Number(item.weight_kg) : 0,
+    }));
   },
 
   getWeightEntries: (date?: string) => {
