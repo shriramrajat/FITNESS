@@ -34,8 +34,8 @@ export default function RootLayout({
         className={`${inter.className} antialiased min-h-screen bg-black text-white flex flex-col md:flex-row`}
       >
         <MainNav />
-        <main className="flex-1 pb-20 md:pb-0 h-screen overflow-y-auto">
-          <div className="mx-auto max-w-4xl p-4 md:p-8">
+        <main className="flex-1 h-screen overflow-y-auto">
+          <div className="mx-auto max-w-4xl p-4 pb-28 md:p-8 md:pb-8">
             {children}
           </div>
         </main>

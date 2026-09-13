@@ -281,7 +281,7 @@ export default function NutritionPage() {
             size="sm"
             className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold"
           >
-            <Plus className="h-4 w-4 mr-1" /> + LOG
+            <Plus className="h-4 w-4 mr-1.5" /> LOG
           </Button>
         </div>
       </div>
@@ -388,7 +388,7 @@ export default function NutritionPage() {
               onClick={openLogModal}
               className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-8 h-11"
             >
-              <Plus className="h-4 w-4 mr-2" /> + LOG
+              <Plus className="h-4 w-4 mr-2" /> LOG
             </Button>
           </CardContent>
         </Card>
