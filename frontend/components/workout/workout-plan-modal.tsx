@@ -5,6 +5,7 @@ import { Modal } from "@/components/ui/modal"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { workoutApi, WorkoutPlan, WorkoutPlanExercise, Exercise } from "@/lib/api/workout"
+import { CreateExerciseModal } from "@/components/workout/create-exercise-modal"
 import { Plus, Trash2, ArrowUp, ArrowDown, AlertTriangle, Dumbbell } from "lucide-react"
 
 interface WorkoutPlanModalProps {
@@ -13,6 +14,7 @@ interface WorkoutPlanModalProps {
   plan: WorkoutPlan | null
   exercises: Exercise[]
   onSaveSuccess: () => void
+  onExerciseCreated?: (newExercise: Exercise) => void
 }
 
 export function WorkoutPlanModal({
@@ -21,11 +23,13 @@ export function WorkoutPlanModal({
   plan,
   exercises,
   onSaveSuccess,
+  onExerciseCreated,
 }: WorkoutPlanModalProps) {
   const [name, setName] = React.useState("")
   const [description, setDescription] = React.useState("")
   const [currentPlan, setCurrentPlan] = React.useState<WorkoutPlan | null>(null)
   const [planExercises, setPlanExercises] = React.useState<WorkoutPlanExercise[]>([])
+  const [isCreateExOpen, setIsCreateExOpen] = React.useState(false)
   
   const [submitting, setSubmitting] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
@@ -230,7 +234,18 @@ export function WorkoutPlanModal({
 
             {/* ADD EXERCISE FORM */}
             <form onSubmit={handleAddExercise} className="space-y-3 bg-neutral-900 p-3.5 border border-neutral-800 rounded-lg">
-              <div className="text-xs font-medium text-neutral-300">Add Exercise to Plan</div>
+              <div className="flex items-center justify-between">
+                <div className="text-xs font-semibold text-neutral-300">Add Exercise to Plan</div>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setIsCreateExOpen(true)}
+                  className="h-7 text-xs text-emerald-400 hover:text-emerald-300 hover:bg-emerald-950/40 px-2"
+                >
+                  <Plus className="h-3.5 w-3.5 mr-1" /> CREATE EXERCISE
+                </Button>
+              </div>
               <div>
                 <select
                   className="w-full bg-neutral-950 border border-neutral-700 rounded-md p-2 text-white text-xs focus:ring-1 focus:ring-emerald-500 focus:outline-none"
@@ -426,6 +441,17 @@ export function WorkoutPlanModal({
           </div>
         )}
       </div>
+
+      <CreateExerciseModal
+        isOpen={isCreateExOpen}
+        onClose={() => setIsCreateExOpen(false)}
+        onSuccess={(newEx) => {
+          if (onExerciseCreated) {
+            onExerciseCreated(newEx)
+          }
+          setSelectedExId(newEx.id)
+        }}
+      />
     </Modal>
   )
 }

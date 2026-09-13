@@ -18,6 +18,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { Modal } from "@/components/ui/modal"
 import { PreviousPerformance } from "@/components/workout/previous-performance"
 import { WorkoutPlanModal } from "@/components/workout/workout-plan-modal"
+import { CreateExerciseModal } from "@/components/workout/create-exercise-modal"
 import {
   Dumbbell,
   Check,
@@ -61,8 +62,9 @@ function WorkoutContent() {
   const [sessionSets, setSessionSets] = React.useState<WorkoutSet[]>([])
   const [elapsedSeconds, setElapsedSeconds] = React.useState<number>(0)
 
-  // Plan modal state
+  // Plan & exercise modal state
   const [isPlanModalOpen, setIsPlanModalOpen] = React.useState(false)
+  const [isCreateExOpen, setIsCreateExOpen] = React.useState(false)
   const [editingPlan, setEditingPlan] = React.useState<WorkoutPlan | null>(null)
 
   // Summary modal state
@@ -416,18 +418,30 @@ function WorkoutContent() {
           <h1 className="text-2xl font-bold tracking-tight">Workout</h1>
           <p className="text-xs text-neutral-400">Plan-driven daily training dashboard</p>
         </div>
-        {!activeSession && plans.length > 0 && (
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              setEditingPlan(null)
-              setIsPlanModalOpen(true)
-            }}
-            className="text-xs border-neutral-700 hover:bg-neutral-800"
-          >
-            <Plus className="h-3.5 w-3.5 mr-1" /> New Plan
-          </Button>
+        {!activeSession && (
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setIsCreateExOpen(true)}
+              className="text-xs border-neutral-700 hover:bg-neutral-800 text-emerald-400 font-semibold"
+            >
+              <Plus className="h-3.5 w-3.5 mr-1" /> + Exercise
+            </Button>
+            {plans.length > 0 && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setEditingPlan(null)
+                  setIsPlanModalOpen(true)
+                }}
+                className="text-xs border-neutral-700 hover:bg-neutral-800"
+              >
+                <Plus className="h-3.5 w-3.5 mr-1" /> New Plan
+              </Button>
+            )}
+          </div>
         )}
       </div>
 
@@ -999,6 +1013,20 @@ function WorkoutContent() {
         plan={editingPlan}
         exercises={exercises}
         onSaveSuccess={loadData}
+        onExerciseCreated={(newEx) => {
+          setExercises(prev => [...prev.filter(e => e.id !== newEx.id), newEx])
+          void loadData()
+        }}
+      />
+
+      {/* CREATE EXERCISE MODAL */}
+      <CreateExerciseModal
+        isOpen={isCreateExOpen}
+        onClose={() => setIsCreateExOpen(false)}
+        onSuccess={(newEx) => {
+          setExercises(prev => [...prev.filter(e => e.id !== newEx.id), newEx])
+          void loadData()
+        }}
       />
 
       {/* FINISHED WORKOUT SUMMARY MODAL */}

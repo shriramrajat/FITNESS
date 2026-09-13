@@ -9,7 +9,12 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.database import get_db
 from app.models.workout import Exercise, ExerciseCategory
-from app.schemas.exercise import ExerciseCategoryResponse, ExerciseResponse, ExerciseTypeEnum
+from app.schemas.exercise import (
+    ExerciseCategoryResponse,
+    ExerciseCreate,
+    ExerciseResponse,
+    ExerciseTypeEnum,
+)
 
 router = APIRouter()
 
@@ -84,3 +89,52 @@ def get_exercise(exercise_id: int, db: Session = Depends(get_db)):
         )
         
     return ExerciseResponse.from_orm_with_category(ex)
+
+
+# ── POST /api/exercises ────────────────────────────────────────────────────────
+
+@router.post(
+    "/exercises",
+    response_model=ExerciseResponse,
+    status_code=status.HTTP_201_CREATED,
+    summary="Create custom exercise",
+    description="Creates a new exercise record in the library.",
+)
+def create_exercise(payload: ExerciseCreate, db: Session = Depends(get_db)):
+    # 1. Verify category exists
+    cat_stmt = select(ExerciseCategory).where(ExerciseCategory.id == payload.category_id)
+    cat = db.execute(cat_stmt).scalar_one_or_none()
+    if cat is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Exercise category with ID {payload.category_id} does not exist.",
+        )
+
+    # 2. Check for case-insensitive duplicate name
+    dup_stmt = select(Exercise).where(Exercise.name.ilike(payload.name))
+    existing = db.execute(dup_stmt).scalar_one_or_none()
+    if existing is not None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"An exercise named '{payload.name}' already exists.",
+        )
+
+    # 3. Create exercise
+    ex = Exercise(
+        name=payload.name,
+        category_id=payload.category_id,
+        exercise_type=payload.exercise_type.value,
+        is_unilateral=payload.is_unilateral,
+        default_rest_seconds=payload.default_rest_seconds,
+        instructions=payload.instructions,
+    )
+    db.add(ex)
+    db.commit()
+    db.refresh(ex)
+
+    # Re-query with category joined for DTO construction
+    ex_with_cat = db.execute(
+        select(Exercise).where(Exercise.id == ex.id).options(joinedload(Exercise.category))
+    ).scalar_one()
+
+    return ExerciseResponse.from_orm_with_category(ex_with_cat)

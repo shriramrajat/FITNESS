@@ -60,8 +60,19 @@ export interface WorkoutSession {
   sets?: WorkoutSet[];
 }
 
+export interface ExerciseCreateRequest {
+  name: string;
+  category_id: number;
+  exercise_type: 'weighted' | 'bodyweight' | 'bodyweight_weighted' | 'timed' | 'cardio';
+  is_unilateral?: boolean;
+  default_rest_seconds?: number | null;
+  instructions?: string | null;
+}
+
 export const workoutApi = {
+  getCategories: () => api.get<ExerciseCategory[]>('/api/exercise-categories'),
   getExercises: () => api.get<Exercise[]>('/api/exercises'),
+  createExercise: (data: ExerciseCreateRequest) => api.post<Exercise>('/api/exercises', data),
   
   // Plans CRUD
   getPlans: () => api.get<WorkoutPlan[]>('/api/workout-plans'),

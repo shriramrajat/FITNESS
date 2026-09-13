@@ -25,6 +25,30 @@ class ExerciseCategoryResponse(BaseModel):
     name: str
 
 
+class ExerciseCreate(BaseModel):
+    name: str = Field(..., min_length=1, max_length=100, description="Exercise name (trimmed, required)")
+    category_id: int = Field(..., description="Valid Exercise Category ID")
+    exercise_type: ExerciseTypeEnum = Field(..., description="Type of exercise (weighted, bodyweight, etc.)")
+    is_unilateral: bool = Field(False, description="Whether the exercise is unilateral")
+    default_rest_seconds: Optional[int] = Field(None, ge=0, le=3600, description="Default rest time in seconds")
+    instructions: Optional[str] = Field(None, max_length=2000, description="Optional description / instructions")
+
+    @model_validator(mode="before")
+    @classmethod
+    def validate_name_not_blank(cls, data):
+        if isinstance(data, dict):
+            name = data.get("name")
+            if isinstance(name, str):
+                trimmed = name.strip()
+                if not trimmed:
+                    raise ValueError("Exercise name cannot be blank or whitespace only")
+                data["name"] = trimmed
+            instructions = data.get("instructions")
+            if isinstance(instructions, str):
+                data["instructions"] = instructions.strip() or None
+        return data
+
+
 # ── Exercise Schemas ───────────────────────────────────────────────────────────
 
 class ExerciseResponse(BaseModel):
