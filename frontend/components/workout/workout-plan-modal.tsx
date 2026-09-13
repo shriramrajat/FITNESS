@@ -4,9 +4,9 @@ import * as React from "react"
 import { Modal } from "@/components/ui/modal"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { workoutApi, WorkoutPlan, WorkoutPlanExercise, Exercise } from "@/lib/api/workout"
+import { workoutApi, WorkoutPlan, WorkoutPlanExercise, Exercise, WorkoutTemplate } from "@/lib/api/workout"
 import { CreateExerciseModal } from "@/components/workout/create-exercise-modal"
-import { Plus, Trash2, ArrowUp, ArrowDown, AlertTriangle, Dumbbell } from "lucide-react"
+import { Plus, Trash2, ArrowUp, ArrowDown, AlertTriangle, Dumbbell, Flame, Sparkles } from "lucide-react"
 
 interface WorkoutPlanModalProps {
   isOpen: boolean
@@ -27,6 +27,12 @@ export function WorkoutPlanModal({
 }: WorkoutPlanModalProps) {
   const [name, setName] = React.useState("")
   const [description, setDescription] = React.useState("")
+  const [warmupTemplateId, setWarmupTemplateId] = React.useState<number | "">("")
+  const [cooldownTemplateId, setCooldownTemplateId] = React.useState<number | "">("")
+  
+  const [warmupTemplates, setWarmupTemplates] = React.useState<WorkoutTemplate[]>([])
+  const [cooldownTemplates, setCooldownTemplates] = React.useState<WorkoutTemplate[]>([])
+
   const [currentPlan, setCurrentPlan] = React.useState<WorkoutPlan | null>(null)
   const [planExercises, setPlanExercises] = React.useState<WorkoutPlanExercise[]>([])
   const [isCreateExOpen, setIsCreateExOpen] = React.useState(false)
@@ -43,6 +49,28 @@ export function WorkoutPlanModal({
   const [targetRest, setTargetRest] = React.useState<number | "">(60)
   const [exNotes, setExNotes] = React.useState<string>("")
 
+  // Fetch available templates when modal opens
+  React.useEffect(() => {
+    if (!isOpen) return
+    let isMounted = true
+    async function loadTemplates() {
+      try {
+        const [wTpls, cTpls] = await Promise.all([
+          workoutApi.getTemplates({ template_type: "warmup", is_active: true }),
+          workoutApi.getTemplates({ template_type: "cooldown", is_active: true }),
+        ])
+        if (isMounted) {
+          setWarmupTemplates(wTpls)
+          setCooldownTemplates(cTpls)
+        }
+      } catch (err) {
+        console.error("Failed to load templates", err)
+      }
+    }
+    loadTemplates()
+    return () => { isMounted = false }
+  }, [isOpen])
+
   const loadPlanExercises = React.useCallback(async (planId: number) => {
     try {
       const pes = await workoutApi.getPlanExercises(planId)
@@ -57,17 +85,20 @@ export function WorkoutPlanModal({
     if (!isOpen) return
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setError(null)
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     setShowDeleteConfirm(false)
 
     if (plan) {
       setName(plan.name)
       setDescription(plan.description || "")
+      setWarmupTemplateId(plan.warmup_template_id ?? "")
+      setCooldownTemplateId(plan.cooldown_template_id ?? "")
       setCurrentPlan(plan)
       loadPlanExercises(plan.id)
     } else {
       setName("")
       setDescription("")
+      setWarmupTemplateId("")
+      setCooldownTemplateId("")
       setCurrentPlan(null)
       setPlanExercises([])
     }
@@ -80,17 +111,18 @@ export function WorkoutPlanModal({
     setSubmitting(true)
 
     try {
+      const payload = {
+        name: name.trim(),
+        description: description.trim() || undefined,
+        warmup_template_id: warmupTemplateId === "" ? null : Number(warmupTemplateId),
+        cooldown_template_id: cooldownTemplateId === "" ? null : Number(cooldownTemplateId),
+      }
+
       if (currentPlan) {
-        const updated = await workoutApi.updatePlan(currentPlan.id, {
-          name: name.trim(),
-          description: description.trim() || undefined,
-        })
+        const updated = await workoutApi.updatePlan(currentPlan.id, payload)
         setCurrentPlan(updated)
       } else {
-        const created = await workoutApi.createPlan({
-          name: name.trim(),
-          description: description.trim() || undefined,
-        })
+        const created = await workoutApi.createPlan(payload)
         setCurrentPlan(created)
       }
       onSaveSuccess()
@@ -218,6 +250,43 @@ export function WorkoutPlanModal({
               value={description}
               onChange={e => setDescription(e.target.value)}
             />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+            <div>
+              <label className="text-xs font-medium text-amber-400 mb-1 flex items-center gap-1 block">
+                <Flame className="h-3.5 w-3.5" /> Warm-Up
+              </label>
+              <select
+                className="w-full bg-neutral-950 border border-neutral-700 rounded-md p-2 text-white text-xs focus:ring-1 focus:ring-amber-500 focus:outline-none"
+                value={warmupTemplateId}
+                onChange={e => setWarmupTemplateId(e.target.value === "" ? "" : Number(e.target.value))}
+              >
+                <option value="">None</option>
+                {warmupTemplates.map(t => (
+                  <option key={t.id} value={t.id}>
+                    {t.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="text-xs font-medium text-indigo-400 mb-1 flex items-center gap-1 block">
+                <Sparkles className="h-3.5 w-3.5" /> Cooldown
+              </label>
+              <select
+                className="w-full bg-neutral-950 border border-neutral-700 rounded-md p-2 text-white text-xs focus:ring-1 focus:ring-indigo-500 focus:outline-none"
+                value={cooldownTemplateId}
+                onChange={e => setCooldownTemplateId(e.target.value === "" ? "" : Number(e.target.value))}
+              >
+                <option value="">None</option>
+                {cooldownTemplates.map(t => (
+                  <option key={t.id} value={t.id}>
+                    {t.name}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
           <Button type="submit" disabled={submitting || !name.trim()} size="sm" className="bg-emerald-600 hover:bg-emerald-700 w-full">
             {currentPlan ? "Update Plan Info" : "Save Plan & Add Exercises"}

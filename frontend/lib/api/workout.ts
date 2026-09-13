@@ -30,7 +30,36 @@ export interface WorkoutPlan {
   id: number;
   name: string;
   description: string | null;
+  warmup_template_id?: number | null;
+  cooldown_template_id?: number | null;
+  warmup_template_name?: string | null;
+  cooldown_template_name?: string | null;
   exercises?: WorkoutPlanExercise[];
+}
+
+export interface WorkoutTemplateItem {
+  id: number;
+  template_id: number;
+  exercise_id: number;
+  position: number;
+  sets: number | null;
+  reps: number | null;
+  duration_seconds: number | null;
+  instruction: string | null;
+  notes: string | null;
+  exercise?: Exercise;
+}
+
+export interface WorkoutTemplate {
+  id: number;
+  name: string;
+  template_type: 'warmup' | 'cooldown';
+  description: string | null;
+  is_active: boolean;
+  is_system?: boolean;
+  created_at?: string;
+  updated_at?: string;
+  items?: WorkoutTemplateItem[];
 }
 
 export interface WorkoutSet {
@@ -74,12 +103,24 @@ export const workoutApi = {
   getExercises: () => api.get<Exercise[]>('/api/exercises'),
   createExercise: (data: ExerciseCreateRequest) => api.post<Exercise>('/api/exercises', data),
   
+  // Templates API
+  getTemplates: (params?: { template_type?: 'warmup' | 'cooldown'; is_active?: boolean }) =>
+    api.get<WorkoutTemplate[]>('/api/workout-templates', { params }),
+  getTemplate: (templateId: number) =>
+    api.get<WorkoutTemplate>(`/api/workout-templates/${templateId}`),
+  createTemplate: (data: { name: string; template_type: 'warmup' | 'cooldown'; description?: string }) =>
+    api.post<WorkoutTemplate>('/api/workout-templates', data),
+  updateTemplate: (templateId: number, data: Partial<WorkoutTemplate>) =>
+    api.put<WorkoutTemplate>(`/api/workout-templates/${templateId}`, data),
+  deleteTemplate: (templateId: number) =>
+    api.delete(`/api/workout-templates/${templateId}`),
+
   // Plans CRUD
   getPlans: () => api.get<WorkoutPlan[]>('/api/workout-plans'),
   getPlan: (planId: number) => api.get<WorkoutPlan>(`/api/workout-plans/${planId}`),
-  createPlan: (data: { name: string; description?: string }) =>
+  createPlan: (data: { name: string; description?: string; warmup_template_id?: number | null; cooldown_template_id?: number | null }) =>
     api.post<WorkoutPlan>('/api/workout-plans', data),
-  updatePlan: (planId: number, data: { name?: string; description?: string }) =>
+  updatePlan: (planId: number, data: { name?: string; description?: string; warmup_template_id?: number | null; cooldown_template_id?: number | null }) =>
     api.put<WorkoutPlan>(`/api/workout-plans/${planId}`, data),
   deletePlan: (planId: number) =>
     api.delete(`/api/workout-plans/${planId}`),

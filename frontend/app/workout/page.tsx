@@ -9,6 +9,7 @@ import {
   WorkoutSet,
   Exercise,
   WorkoutPlanExercise,
+  WorkoutTemplate,
 } from "@/lib/api/workout"
 import { getLocalDateString } from "@/lib/date"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -19,9 +20,9 @@ import { Modal } from "@/components/ui/modal"
 import { PreviousPerformance } from "@/components/workout/previous-performance"
 import { WorkoutPlanModal } from "@/components/workout/workout-plan-modal"
 import { CreateExerciseModal } from "@/components/workout/create-exercise-modal"
+import { TemplateDetailModal } from "@/components/workout/template-detail-modal"
 import {
   Dumbbell,
-  Check,
   Play,
   Flame,
   Timer,
@@ -36,9 +37,17 @@ import {
   Settings,
   Trophy,
   CheckCircle2,
+  Sparkles,
+  RotateCcw,
+  SkipForward,
+  Info,
 } from "lucide-react"
 
 const ACTIVE_SESSION_STORAGE_KEY = "fitness_os_active_session_id"
+const getPhaseKey = (sid: number) => `fitness_os_workout_phase_${sid}`
+const getItemIndexKey = (sid: number) => `fitness_os_workout_template_item_${sid}`
+
+type ExecutionPhase = "warmup" | "main" | "cooldown"
 
 function WorkoutContent() {
   const searchParams = useSearchParams()
@@ -47,6 +56,7 @@ function WorkoutContent() {
 
   const [date] = React.useState(getLocalDateString())
   const [plans, setPlans] = React.useState<WorkoutPlan[]>([])
+  const [templates, setTemplates] = React.useState<WorkoutTemplate[]>([])
   const [exercises, setExercises] = React.useState<Exercise[]>([])
   const [, setSessions] = React.useState<WorkoutSession[]>([])
   const [selectedPlanId, setSelectedPlanId] = React.useState<number | null>(null)
@@ -62,10 +72,22 @@ function WorkoutContent() {
   const [sessionSets, setSessionSets] = React.useState<WorkoutSet[]>([])
   const [elapsedSeconds, setElapsedSeconds] = React.useState<number>(0)
 
-  // Plan & exercise modal state
+  // Warm-up & Cooldown Execution State (Frontend / LocalStorage per session)
+  const [workoutPhase, setWorkoutPhase] = React.useState<ExecutionPhase>("main")
+  const [templateItemIndex, setTemplateItemIndex] = React.useState<number>(0)
+  const [warmupTemplate, setWarmupTemplate] = React.useState<WorkoutTemplate | null>(null)
+  const [cooldownTemplate, setCooldownTemplate] = React.useState<WorkoutTemplate | null>(null)
+
+  // Template Timer state
+  const [templateTimerSeconds, setTemplateTimerSeconds] = React.useState<number>(0)
+  const [templateTimerRunning, setTemplateTimerRunning] = React.useState<boolean>(false)
+
+  // Plan & exercise & template modal state
   const [isPlanModalOpen, setIsPlanModalOpen] = React.useState(false)
   const [isCreateExOpen, setIsCreateExOpen] = React.useState(false)
   const [editingPlan, setEditingPlan] = React.useState<WorkoutPlan | null>(null)
+  const [selectedTemplateId, setSelectedTemplateId] = React.useState<number | null>(null)
+  const [isTemplateModalOpen, setIsTemplateModalOpen] = React.useState(false)
 
   // Summary modal state
   const [finishedSummary, setFinishedSummary] = React.useState<{
@@ -76,7 +98,7 @@ function WorkoutContent() {
     weightedVolumeKg: number
   } | null>(null)
 
-  // Form input state for logging sets
+  // Form input state for logging main workout sets
   const [weight, setWeight] = React.useState<number | "">("")
   const [reps, setReps] = React.useState<number | "">("")
   const [durationSec, setDurationSec] = React.useState<number | "">("")
@@ -97,15 +119,17 @@ function WorkoutContent() {
   // Initial Data Load & Session Restoration
   const loadData = React.useCallback(async () => {
     try {
-      const [pList, eList, sList] = await Promise.all([
+      const [pList, eList, sList, tList] = await Promise.all([
         workoutApi.getPlans(),
         workoutApi.getExercises(),
         workoutApi.getSessions(date),
+        workoutApi.getTemplates({ is_active: true }),
       ])
 
       setPlans(pList)
       setExercises(eList)
       setSessions(sList)
+      setTemplates(tList)
 
       // Handle plan query param selection or default plan selection
       if (pList.length > 0) {
@@ -117,7 +141,6 @@ function WorkoutContent() {
       }
 
       // Check active session from storage or session list
-      // DATE SAFETY: Only restore if session exists, ended_at is null AND session.date === date (current local date)
       const storedSessionIdStr = typeof window !== "undefined" ? localStorage.getItem(ACTIVE_SESSION_STORAGE_KEY) : null
       const storedSessionId = storedSessionIdStr ? Number(storedSessionIdStr) : null
 
@@ -150,15 +173,52 @@ function WorkoutContent() {
         const sets = await workoutApi.getWorkoutSessionSets(currentActive.id)
         setSessionSets(sets)
 
-        // Load plan exercises if plan attached
+        // Load plan exercises and attached templates if plan attached
         if (currentActive.plan_id) {
-          const pes = await workoutApi.getPlanExercises(currentActive.plan_id)
+          const [pes, fullPlan] = await Promise.all([
+            workoutApi.getPlanExercises(currentActive.plan_id),
+            workoutApi.getPlan(currentActive.plan_id),
+          ])
+
           setActivePlanExercises(pes.sort((a, b) => a.position - b.position))
+
+          let wTpl: WorkoutTemplate | null = null
+          let cTpl: WorkoutTemplate | null = null
+
+          if (fullPlan.warmup_template_id) {
+            try { wTpl = await workoutApi.getTemplate(fullPlan.warmup_template_id) } catch { wTpl = null }
+          }
+          if (fullPlan.cooldown_template_id) {
+            try { cTpl = await workoutApi.getTemplate(fullPlan.cooldown_template_id) } catch { cTpl = null }
+          }
+
+          setWarmupTemplate(wTpl)
+          setCooldownTemplate(cTpl)
+
+          // Restore execution phase and template item position (Correction #1)
+          const savedPhase = (typeof window !== "undefined" ? localStorage.getItem(getPhaseKey(currentActive.id)) : null) as ExecutionPhase | null
+          const savedIdxStr = typeof window !== "undefined" ? localStorage.getItem(getItemIndexKey(currentActive.id)) : null
+          const savedIdx = savedIdxStr ? Number(savedIdxStr) : 0
+
+          if (savedPhase === "warmup" && wTpl?.items && wTpl.items.length > 0) {
+            setWorkoutPhase("warmup")
+            setTemplateItemIndex(savedIdx < wTpl.items.length ? savedIdx : 0)
+          } else if (savedPhase === "cooldown" && cTpl?.items && cTpl.items.length > 0) {
+            setWorkoutPhase("cooldown")
+            setTemplateItemIndex(savedIdx < cTpl.items.length ? savedIdx : 0)
+          } else {
+            setWorkoutPhase("main")
+            setTemplateItemIndex(0)
+          }
         }
       } else {
         setActiveSession(null)
         setSessionSets([])
         setActivePlanExercises([])
+        setWarmupTemplate(null)
+        setCooldownTemplate(null)
+        setWorkoutPhase("main")
+        setTemplateItemIndex(0)
         if (typeof window !== "undefined") {
           localStorage.removeItem(ACTIVE_SESSION_STORAGE_KEY)
         }
@@ -174,10 +234,10 @@ function WorkoutContent() {
 
   React.useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    loadData()
+    void loadData()
   }, [loadData])
 
-  // Timer Tick for Active Session
+  // Active Session Timer Tick
   React.useEffect(() => {
     if (!activeSession) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -196,6 +256,41 @@ function WorkoutContent() {
     return () => clearInterval(interval)
   }, [activeSession])
 
+  // Template Timer Reset when changing template item
+  const currentTemplate = workoutPhase === "warmup" ? warmupTemplate : workoutPhase === "cooldown" ? cooldownTemplate : null
+  const currentTemplateItem = currentTemplate?.items?.[templateItemIndex]
+
+  React.useEffect(() => {
+    if ((workoutPhase === "warmup" || workoutPhase === "cooldown") && currentTemplateItem) {
+      if (currentTemplateItem.duration_seconds) {
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setTemplateTimerSeconds(currentTemplateItem.duration_seconds)
+        setTemplateTimerRunning(false)
+      } else {
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setTemplateTimerSeconds(0)
+        setTemplateTimerRunning(false)
+      }
+    }
+  }, [workoutPhase, templateItemIndex, currentTemplateItem])
+
+  // Template Countdown Timer Tick
+  React.useEffect(() => {
+    if (!templateTimerRunning) return
+
+    const interval = setInterval(() => {
+      setTemplateTimerSeconds((sec) => {
+        if (sec <= 1) {
+          setTemplateTimerRunning(false)
+          return 0
+        }
+        return sec - 1
+      })
+    }, 1000)
+
+    return () => clearInterval(interval)
+  }, [templateTimerRunning])
+
   const formatTimer = (totalSeconds: number) => {
     const hrs = Math.floor(totalSeconds / 3600)
     const mins = Math.floor((totalSeconds % 3600) / 60)
@@ -204,6 +299,12 @@ function WorkoutContent() {
       return `${hrs}h ${mins.toString().padStart(2, '0')}m ${secs.toString().padStart(2, '0')}s`
     }
     return `${mins}m ${secs.toString().padStart(2, '0')}s`
+  }
+
+  const formatCountdown = (totalSeconds: number) => {
+    const mins = Math.floor(totalSeconds / 60)
+    const secs = totalSeconds % 60
+    return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`
   }
 
   // Pre-workout: Selected Plan object
@@ -247,15 +348,110 @@ function WorkoutContent() {
       setSessionSets([])
       setActiveExerciseIndex(0)
 
-      // Fetch plan exercises
-      const pes = await workoutApi.getPlanExercises(planId)
+      // Fetch plan exercises and templates
+      const [pes, fullPlan] = await Promise.all([
+        workoutApi.getPlanExercises(planId),
+        workoutApi.getPlan(planId),
+      ])
+
       setActivePlanExercises(pes.sort((a, b) => a.position - b.position))
       setSessions(prev => [s, ...prev])
+
+      let wTpl: WorkoutTemplate | null = null
+      let cTpl: WorkoutTemplate | null = null
+
+      if (fullPlan.warmup_template_id) {
+        try { wTpl = await workoutApi.getTemplate(fullPlan.warmup_template_id) } catch { wTpl = null }
+      }
+      if (fullPlan.cooldown_template_id) {
+        try { cTpl = await workoutApi.getTemplate(fullPlan.cooldown_template_id) } catch { cTpl = null }
+      }
+
+      setWarmupTemplate(wTpl)
+      setCooldownTemplate(cTpl)
+
+      // Check initial phase (Warm-Up -> Main -> Cooldown)
+      if (wTpl && wTpl.items && wTpl.items.length > 0) {
+        setWorkoutPhase("warmup")
+        setTemplateItemIndex(0)
+        if (typeof window !== "undefined") {
+          localStorage.setItem(getPhaseKey(s.id), "warmup")
+          localStorage.setItem(getItemIndexKey(s.id), "0")
+        }
+      } else {
+        setWorkoutPhase("main")
+        setTemplateItemIndex(0)
+        if (typeof window !== "undefined") {
+          localStorage.setItem(getPhaseKey(s.id), "main")
+          localStorage.setItem(getItemIndexKey(s.id), "0")
+        }
+      }
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Failed to start workout session.")
     } finally {
       setSubmitting(false)
     }
+  }
+
+  // Template execution step handlers
+  const handleNextWarmupItem = () => {
+    if (!activeSession) return
+    if (warmupTemplate?.items && templateItemIndex + 1 < warmupTemplate.items.length) {
+      const nextIdx = templateItemIndex + 1
+      setTemplateItemIndex(nextIdx)
+      if (typeof window !== "undefined") {
+        localStorage.setItem(getItemIndexKey(activeSession.id), String(nextIdx))
+      }
+    } else {
+      // Transition to Main Workout
+      setWorkoutPhase("main")
+      setTemplateItemIndex(0)
+      if (typeof window !== "undefined") {
+        localStorage.setItem(getPhaseKey(activeSession.id), "main")
+        localStorage.setItem(getItemIndexKey(activeSession.id), "0")
+      }
+    }
+  }
+
+  const handleSkipWarmup = () => {
+    if (!activeSession) return
+    setWorkoutPhase("main")
+    setTemplateItemIndex(0)
+    if (typeof window !== "undefined") {
+      localStorage.setItem(getPhaseKey(activeSession.id), "main")
+      localStorage.setItem(getItemIndexKey(activeSession.id), "0")
+    }
+  }
+
+  const handleFinishMainWorkoutClick = () => {
+    if (!activeSession) return
+    if (cooldownTemplate?.items && cooldownTemplate.items.length > 0) {
+      setWorkoutPhase("cooldown")
+      setTemplateItemIndex(0)
+      if (typeof window !== "undefined") {
+        localStorage.setItem(getPhaseKey(activeSession.id), "cooldown")
+        localStorage.setItem(getItemIndexKey(activeSession.id), "0")
+      }
+    } else {
+      void handleFinishWorkout()
+    }
+  }
+
+  const handleNextCooldownItem = () => {
+    if (!activeSession) return
+    if (cooldownTemplate?.items && templateItemIndex + 1 < cooldownTemplate.items.length) {
+      const nextIdx = templateItemIndex + 1
+      setTemplateItemIndex(nextIdx)
+      if (typeof window !== "undefined") {
+        localStorage.setItem(getItemIndexKey(activeSession.id), String(nextIdx))
+      }
+    } else {
+      void handleFinishWorkout()
+    }
+  }
+
+  const handleSkipCooldown = () => {
+    void handleFinishWorkout()
   }
 
   // Finish Session
@@ -269,6 +465,8 @@ function WorkoutContent() {
 
       if (typeof window !== "undefined") {
         localStorage.removeItem(ACTIVE_SESSION_STORAGE_KEY)
+        localStorage.removeItem(getPhaseKey(activeSession.id))
+        localStorage.removeItem(getItemIndexKey(activeSession.id))
       }
 
       // Calculate weighted volume (only where meaningful: weight_kg > 0 and reps > 0)
@@ -292,6 +490,10 @@ function WorkoutContent() {
       setActiveSession(null)
       setSessionSets([])
       setActivePlanExercises([])
+      setWarmupTemplate(null)
+      setCooldownTemplate(null)
+      setWorkoutPhase("main")
+      setTemplateItemIndex(0)
       setSessions(prev => prev.map(s => s.id === finished.id ? finished : s))
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Failed to finish workout session.")
@@ -300,7 +502,7 @@ function WorkoutContent() {
     }
   }
 
-  // Log Set for Current Exercise
+  // Log Set for current exercise (Main Workout)
   const handleLogSet = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!activeSession || !currentPlanEx || submitting) return
@@ -308,71 +510,59 @@ function WorkoutContent() {
     setSubmitting(true)
 
     try {
-      const currentExId = currentPlanEx.exercise_id
-      const currentExSets = sessionSets.filter(s => s.exercise_id === currentExId)
-      // Safe set numbering: highest set number + 1 or count + 1
-      const maxSetNum = Math.max(0, ...currentExSets.map(s => s.set_number))
-      const nextSetNum = maxSetNum + 1
+      const targetExId = currentPlanEx.exercise_id
+      const existingSetsForEx = sessionSets.filter(s => s.exercise_id === targetExId)
+      const nextSetNum = existingSetsForEx.length + 1
 
       const payload: Record<string, unknown> = {
-        exercise_id: currentExId,
+        exercise_id: targetExId,
         set_number: nextSetNum,
         is_warmup: isWarmup,
+        notes: notes.trim() || null,
       }
 
-      if ((exType === "weighted" || exType === "bodyweight_weighted") && weight !== "" && Number(weight) > 0) {
-        payload.weight_kg = Number(weight)
-      }
-      if ((exType === "weighted" || exType === "bodyweight" || exType === "bodyweight_weighted") && reps !== "" && Number(reps) > 0) {
-        payload.reps = Number(reps)
-      }
-      if ((exType === "timed" || exType === "cardio") && durationSec !== "" && Number(durationSec) > 0) {
-        payload.duration_seconds = Number(durationSec)
-      }
-      if (rpe !== "" && Number(rpe) >= 1 && Number(rpe) <= 10) {
-        payload.rpe = Number(rpe)
-      }
-      if (notes.trim()) {
-        payload.notes = notes.trim()
-      }
+      if (weight !== "") payload.weight_kg = Number(weight)
+      if (reps !== "") payload.reps = Number(reps)
+      if (durationSec !== "") payload.duration_seconds = Number(durationSec)
+      if (rpe !== "") payload.rpe = Number(rpe)
 
       const newSet = await workoutApi.logSet(activeSession.id, payload)
       setSessionSets(prev => [...prev, newSet])
-
-      // Clear non-persistent inputs
+      
       setNotes("")
       setIsWarmup(false)
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Failed to log set.")
+      setError(err instanceof Error ? err.message : "Failed to log workout set.")
     } finally {
       setSubmitting(false)
     }
   }
 
-  // Edit Set
-  const startEditingSet = (s: WorkoutSet) => {
-    setEditingSetId(s.id)
-    setEditWeight(s.weight_kg ?? "")
-    setEditReps(s.reps ?? "")
-    setEditDurationSec(s.duration_seconds ?? "")
-    setEditRpe(s.rpe ?? "")
-    setEditIsWarmup(s.is_warmup)
-    setEditNotes(s.notes ?? "")
+  // Edit Set Handler
+  const handleStartEditSet = (set: WorkoutSet) => {
+    setEditingSetId(set.id)
+    setEditWeight(set.weight_kg ?? "")
+    setEditReps(set.reps ?? "")
+    setEditDurationSec(set.duration_seconds ?? "")
+    setEditRpe(set.rpe ?? "")
+    setEditIsWarmup(set.is_warmup)
+    setEditNotes(set.notes || "")
   }
 
-  const handleUpdateSet = async (setId: number) => {
-    if (!activeSession || submitting) return
+  const handleSaveEditSet = async (setId: number) => {
+    if (submitting) return
     setError(null)
     setSubmitting(true)
+
     try {
       const payload: Record<string, unknown> = {
         is_warmup: editIsWarmup,
+        notes: editNotes.trim() || null,
+        weight_kg: editWeight === "" ? null : Number(editWeight),
+        reps: editReps === "" ? null : Number(editReps),
+        duration_seconds: editDurationSec === "" ? null : Number(editDurationSec),
+        rpe: editRpe === "" ? null : Number(editRpe),
       }
-      if (editWeight !== "") payload.weight_kg = Number(editWeight)
-      if (editReps !== "") payload.reps = Number(editReps)
-      if (editDurationSec !== "") payload.duration_seconds = Number(editDurationSec)
-      if (editRpe !== "") payload.rpe = Number(editRpe)
-      payload.notes = editNotes.trim() || null
 
       const updated = await workoutApi.updateWorkoutSet(setId, payload)
       setSessionSets(prev => prev.map(s => s.id === setId ? updated : s))
@@ -384,16 +574,14 @@ function WorkoutContent() {
     }
   }
 
-  // Delete Set & Re-fetch Session Sets to ensure sequential set numbers (1, 2, ..., N)
   const handleDeleteSet = async (setId: number) => {
-    if (!activeSession || submitting) return
+    if (submitting) return
     setError(null)
     setSubmitting(true)
+
     try {
       await workoutApi.deleteWorkoutSet(setId)
-      // Backend renumbers remaining sets for the exercise; fetch updated sets for session
-      const updatedSets = await workoutApi.getWorkoutSessionSets(activeSession.id)
-      setSessionSets(updatedSets)
+      setSessionSets(prev => prev.filter(s => s.id !== setId))
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Failed to delete set.")
     } finally {
@@ -401,502 +589,706 @@ function WorkoutContent() {
     }
   }
 
-  if (loading) {
-    return (
-      <div className="space-y-4">
-        <Skeleton className="h-10 w-1/4" />
-        <Skeleton className="h-64 w-full" />
-      </div>
-    )
-  }
-
   return (
-    <div className="space-y-6 animate-in fade-in duration-500 pb-12">
+    <div className="space-y-6 pb-20">
       {/* HEADER */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Workout</h1>
-          <p className="text-xs text-neutral-400">Plan-driven daily training dashboard</p>
+          <h1 className="text-2xl font-bold text-white tracking-tight flex items-center gap-2">
+            <Dumbbell className="h-6 w-6 text-emerald-400" /> Workout Tracker
+          </h1>
+          <p className="text-xs text-neutral-400 mt-1">
+            Log your session, warm-ups, and track personal records in real time.
+          </p>
         </div>
+
         {!activeSession && (
           <div className="flex items-center gap-2">
             <Button
-              variant="outline"
               size="sm"
-              onClick={() => setIsCreateExOpen(true)}
-              className="text-xs border-neutral-700 hover:bg-neutral-800 text-emerald-400 font-semibold"
+              onClick={() => {
+                setEditingPlan(null)
+                setIsPlanModalOpen(true)
+              }}
+              className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold"
             >
-              <Plus className="h-3.5 w-3.5 mr-1" /> + Exercise
+              <Plus className="h-4 w-4 mr-1" /> New Plan
             </Button>
-            {plans.length > 0 && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  setEditingPlan(null)
-                  setIsPlanModalOpen(true)
-                }}
-                className="text-xs border-neutral-700 hover:bg-neutral-800"
-              >
-                <Plus className="h-3.5 w-3.5 mr-1" /> New Plan
-              </Button>
-            )}
           </div>
         )}
       </div>
 
-      {/* ERROR ALERT */}
       {error && (
-        <div className="p-4 bg-red-950/40 border border-red-800 text-red-200 text-sm rounded-lg flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <AlertCircle className="h-4 w-4 text-red-400 shrink-0" />
-            <span>{error}</span>
-          </div>
-          <button onClick={() => setError(null)} className="text-xs text-neutral-400 hover:text-white">
-            Dismiss
-          </button>
+        <div className="p-3 bg-red-950/50 border border-red-800 text-red-300 text-xs rounded-lg flex items-center gap-2">
+          <AlertCircle className="h-4 w-4 shrink-0" />
+          <span>{error}</span>
         </div>
       )}
 
-      {/* ========================================================================= */}
-      {/* MODE 1: ACTIVE WORKOUT SESSION                                            */}
-      {/* ========================================================================= */}
-      {activeSession ? (
-        <div className="space-y-6">
-          {/* TIMER & FINISH HEADER CARD */}
-          <Card className="border-emerald-800/60 bg-emerald-950/20 backdrop-blur rounded-2xl shadow-lg">
-            <CardContent className="p-5 sm:p-7 flex items-center justify-between">
-              <div className="flex items-center gap-4">
-                <div className="p-3 rounded-2xl bg-emerald-900/40 border border-emerald-700/60">
-                  <Timer className="h-6 w-6 text-emerald-400 animate-pulse" />
-                </div>
-                <div>
-                  <div className="text-xs text-emerald-400 font-semibold uppercase tracking-wider">
-                    Workout in Progress
-                  </div>
-                  <div className="text-2xl sm:text-3xl font-mono font-bold text-white tracking-tight mt-0.5">
-                    {formatTimer(elapsedSeconds)}
-                  </div>
-                </div>
-              </div>
-
-              <Button
-                onClick={handleFinishWorkout}
-                disabled={submitting}
-                className="bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg font-bold h-11 px-5"
-              >
-                <CheckCircle2 className="h-4 w-4 mr-2" />
-                {submitting ? "Finishing..." : "Finish Workout"}
-              </Button>
-            </CardContent>
-          </Card>
-
-          {/* EXERCISE STEPPER / NAVIGATOR */}
-          {activePlanExercises.length > 0 && (
-            <div className="space-y-2">
-              <div className="flex items-center justify-between text-xs text-neutral-400 px-1">
-                <span>
-                  Exercise <strong className="text-white">{activeExerciseIndex + 1}</strong> of{" "}
-                  <strong className="text-white">{activePlanExercises.length}</strong>
-                </span>
-                <span className="font-mono">
-                  {Math.round(((activeExerciseIndex + 1) / activePlanExercises.length) * 100)}% Complete
-                </span>
-              </div>
-
-              {/* Progress Stepper Bar */}
-              <div className="flex gap-1.5">
-                {activePlanExercises.map((pe, idx) => {
-                  const isCurrent = idx === activeExerciseIndex
-                  const isLogged = sessionSets.some(s => s.exercise_id === pe.exercise_id)
-                  return (
-                    <button
-                      key={pe.id}
-                      onClick={() => setActiveExerciseIndex(idx)}
-                      className={`h-2 flex-1 rounded-full transition-all ${
-                        isCurrent
-                          ? "bg-emerald-400 ring-2 ring-emerald-500/50"
-                          : isLogged
-                          ? "bg-emerald-800"
-                          : "bg-neutral-800 hover:bg-neutral-700"
-                      }`}
-                      title={pe.exercise?.name}
-                    />
-                  )
-                })}
-              </div>
-            </div>
-          )}
-
-          {/* ACTIVE EXERCISE CARD */}
-          {currentPlanEx && currentExercise ? (
-            <Card className="border-neutral-800 bg-neutral-900/60">
-              <CardHeader className="pb-3 border-b border-neutral-800">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <CardTitle className="text-xl font-bold text-white flex items-center gap-2">
-                      <span>{currentExercise.name}</span>
-                    </CardTitle>
-                    <div className="text-xs text-neutral-400 mt-1 flex items-center gap-2">
-                      <span className="bg-neutral-800 px-2 py-0.5 rounded text-neutral-300">
-                        {typeof currentExercise.category === 'object' ? currentExercise.category.name : currentExercise.category}
+      {loading ? (
+        <div className="space-y-4">
+          <Skeleton className="h-12 w-full" />
+          <Skeleton className="h-64 w-full" />
+        </div>
+      ) : (
+        <div>
+          {/* ACTIVE WORKOUT SESSION UI */}
+          {activeSession ? (
+            <div className="space-y-4">
+              {/* TOP SESSION HEADER CARD */}
+              <Card className="bg-neutral-900 border-neutral-800">
+                <CardContent className="p-4 flex items-center justify-between">
+                  <div className="space-y-0.5">
+                    <div className="flex items-center gap-2">
+                      <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+                      <span className="text-xs font-bold text-emerald-400 uppercase tracking-wider">
+                        Workout In Progress
                       </span>
-                      <span className="capitalize text-emerald-400 font-mono text-[11px]">
-                        {currentExercise.exercise_type}
-                      </span>
+                    </div>
+                    <div className="text-base font-bold text-white">
+                      {plans.find(p => p.id === activeSession.plan_id)?.name || "Active Session"}
                     </div>
                   </div>
 
-                  {/* Navigation Buttons */}
-                  <div className="flex items-center gap-2">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setActiveExerciseIndex(i => Math.max(0, i - 1))}
-                      disabled={activeExerciseIndex === 0}
-                      className="h-8 text-xs border-neutral-700"
-                    >
-                      <ChevronLeft className="h-4 w-4 mr-1" /> Prev
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setActiveExerciseIndex(i => Math.min(activePlanExercises.length - 1, i + 1))}
-                      disabled={activeExerciseIndex === activePlanExercises.length - 1}
-                      className="h-8 text-xs border-neutral-700"
-                    >
-                      Next <ChevronRight className="h-4 w-4 ml-1" />
-                    </Button>
+                  <div className="flex items-center gap-3">
+                    <div className="flex items-center gap-1.5 bg-neutral-950 px-3 py-1.5 rounded-lg border border-neutral-800 text-emerald-400 font-mono font-bold text-sm">
+                      <Timer className="h-4 w-4" />
+                      {formatTimer(elapsedSeconds)}
+                    </div>
                   </div>
-                </div>
+                </CardContent>
+              </Card>
 
-                {/* TARGET GUIDELINES */}
-                <div className="mt-3 p-3 bg-neutral-950/60 border border-neutral-800 rounded-md text-xs flex flex-wrap items-center gap-4 text-neutral-300">
-                  <span className="text-neutral-400">Target:</span>
-                  <span className="font-semibold text-emerald-300">{currentPlanEx.target_sets} Sets</span>
-                  {currentPlanEx.target_reps && <span>× {currentPlanEx.target_reps} Reps</span>}
-                  {currentPlanEx.target_weight_kg && <span>@ {currentPlanEx.target_weight_kg} kg</span>}
-                  {currentPlanEx.target_rest_seconds && <span>({currentPlanEx.target_rest_seconds}s Rest)</span>}
-                  {currentPlanEx.notes && <span className="italic text-neutral-400 border-l border-neutral-700 pl-3">{currentPlanEx.notes}</span>}
-                </div>
-              </CardHeader>
+              {/* ─────────────────────────────────────────────────────────────
+                  PHASE 1: WARM-UP EXECUTION SCREEN
+                 ───────────────────────────────────────────────────────────── */}
+              {workoutPhase === "warmup" && warmupTemplate && (
+                <Card className="bg-neutral-900 border-amber-900/60 shadow-xl overflow-hidden">
+                  <CardHeader className="bg-amber-950/30 border-b border-amber-900/40 p-4">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <Flame className="h-5 w-5 text-amber-400" />
+                        <div>
+                          <CardTitle className="text-sm font-bold text-amber-300 uppercase tracking-wider">
+                            🔥 Warm-Up
+                          </CardTitle>
+                          <div className="text-xs text-neutral-400">{warmupTemplate.name}</div>
+                        </div>
+                      </div>
 
-              <CardContent className="pt-4 space-y-6">
-                {/* PREVIOUS PERFORMANCE COMPONENT (Strict date < session.date rule) */}
-                <PreviousPerformance
-                  exerciseId={currentPlanEx.exercise_id}
-                  currentSessionDate={activeSession.date}
-                />
+                      {warmupTemplate.items && (
+                        <div className="text-xs font-mono font-bold text-amber-400 bg-amber-950/80 px-2.5 py-1 rounded-full border border-amber-800/60">
+                          {templateItemIndex + 1} / {warmupTemplate.items.length}
+                        </div>
+                      )}
+                    </div>
+                  </CardHeader>
 
-                {/* LOGGED SETS FOR THIS EXERCISE */}
-                {(() => {
-                  const currentSets = sessionSets
-                    .filter(s => s.exercise_id === currentPlanEx.exercise_id)
-                    .sort((a, b) => a.set_number - b.set_number)
+                  <CardContent className="p-5 space-y-6">
+                    {currentTemplateItem ? (
+                      <div className="space-y-5 text-center py-2">
+                        <div>
+                          <h2 className="text-xl font-bold text-white">
+                            {currentTemplateItem.exercise?.name || `Movement #${currentTemplateItem.exercise_id}`}
+                          </h2>
+                          {currentTemplateItem.instruction && (
+                            <div className="inline-flex items-center gap-1.5 mt-2 text-xs text-amber-300/90 bg-amber-950/40 px-3 py-1 rounded-full border border-amber-900/60 italic">
+                              <Info className="h-3.5 w-3.5 text-amber-400 shrink-0" />
+                              {currentTemplateItem.instruction}
+                            </div>
+                          )}
+                        </div>
 
-                  if (currentSets.length === 0) return null
+                        {/* PRESCRIPTION / TIMER DISPLAY */}
+                        <div className="p-6 bg-neutral-950/80 rounded-xl border border-neutral-800 space-y-4 max-w-sm mx-auto">
+                          {currentTemplateItem.duration_seconds ? (
+                            <div className="space-y-3">
+                              <div className="text-[11px] font-semibold text-neutral-400 uppercase tracking-wider">
+                                Timed Duration
+                              </div>
+                              <div className="text-4xl font-extrabold font-mono text-amber-400">
+                                {formatCountdown(templateTimerSeconds)}
+                              </div>
 
-                  return (
-                    <div className="space-y-2">
-                      <h4 className="text-xs font-semibold uppercase tracking-wider text-neutral-400">
-                        Logged Sets ({currentSets.length})
-                      </h4>
-                      <div className="space-y-1.5">
-                        {currentSets.map((s) => {
-                          const isEditing = editingSetId === s.id
-
-                          if (isEditing) {
-                            return (
-                              <div key={s.id} className="p-3 bg-neutral-950 border border-emerald-700 rounded-md space-y-3">
-                                <div className="flex items-center justify-between text-xs text-emerald-400 font-medium">
-                                  <span>Editing Set #{s.set_number}</span>
-                                  <button onClick={() => setEditingSetId(null)} className="text-neutral-400 hover:text-white">Cancel</button>
-                                </div>
-                                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                                  <div>
-                                    <label className="text-[10px] text-neutral-400 block">Weight (kg)</label>
-                                    <Input
-                                      type="number" step="0.5" min="0"
-                                      value={editWeight}
-                                      onChange={e => setEditWeight(e.target.value === "" ? "" : Number(e.target.value))}
-                                      className="h-7 text-xs"
-                                    />
-                                  </div>
-                                  <div>
-                                    <label className="text-[10px] text-neutral-400 block">Reps</label>
-                                    <Input
-                                      type="number" min="1"
-                                      value={editReps}
-                                      onChange={e => setEditReps(e.target.value === "" ? "" : Number(e.target.value))}
-                                      className="h-7 text-xs"
-                                    />
-                                  </div>
-                                  <div>
-                                    <label className="text-[10px] text-neutral-400 block">Duration (s)</label>
-                                    <Input
-                                      type="number" min="1"
-                                      value={editDurationSec}
-                                      onChange={e => setEditDurationSec(e.target.value === "" ? "" : Number(e.target.value))}
-                                      className="h-7 text-xs"
-                                    />
-                                  </div>
-                                  <div>
-                                    <label className="text-[10px] text-neutral-400 block">RPE</label>
-                                    <Input
-                                      type="number" step="0.5" min="1" max="10"
-                                      value={editRpe}
-                                      onChange={e => setEditRpe(e.target.value === "" ? "" : Number(e.target.value))}
-                                      className="h-7 text-xs"
-                                    />
-                                  </div>
-                                </div>
-                                <div className="flex items-center justify-between text-xs">
-                                  <label className="flex items-center gap-1.5 cursor-pointer text-neutral-300">
-                                    <input
-                                      type="checkbox"
-                                      checked={editIsWarmup}
-                                      onChange={e => setEditIsWarmup(e.target.checked)}
-                                      className="rounded bg-neutral-900 border-neutral-700 text-emerald-500"
-                                    />
-                                    Warmup
-                                  </label>
+                              <div className="flex items-center justify-center gap-2 pt-2">
+                                {!templateTimerRunning ? (
                                   <Button
                                     size="sm"
-                                    onClick={() => handleUpdateSet(s.id)}
-                                    disabled={submitting}
-                                    className="bg-emerald-600 hover:bg-emerald-700 text-xs h-7"
+                                    onClick={() => setTemplateTimerRunning(true)}
+                                    className="bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs px-4"
                                   >
-                                    Save Changes
+                                    <Play className="h-3.5 w-3.5 mr-1 fill-white" /> START TIMER
                                   </Button>
-                                </div>
-                              </div>
-                            )
-                          }
-
-                          return (
-                            <div
-                              key={s.id}
-                              className="flex items-center justify-between p-2.5 bg-neutral-950/80 border border-neutral-800/80 rounded-md text-xs"
-                            >
-                              <div className="flex items-center gap-3">
-                                <span className="font-mono text-neutral-400 font-bold w-6">#{s.set_number}</span>
-                                {s.is_warmup && (
-                                  <span className="px-1.5 py-0.5 text-[10px] uppercase font-bold bg-orange-950/70 text-orange-400 border border-orange-800/60 rounded">
-                                    Warmup
-                                  </span>
+                                ) : (
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() => setTemplateTimerRunning(false)}
+                                    className="border-amber-800 text-amber-300 hover:bg-amber-950/50 text-xs px-4"
+                                  >
+                                    PAUSE
+                                  </Button>
                                 )}
-                                <div className="flex items-center gap-3 font-mono text-neutral-200">
-                                  {s.weight_kg !== null && <span><strong>{s.weight_kg}</strong> kg</span>}
-                                  {s.reps !== null && <span><strong>{s.reps}</strong> reps</span>}
-                                  {s.duration_seconds !== null && <span>⏱ <strong>{s.duration_seconds}</strong>s</span>}
-                                  {s.rpe !== null && (
-                                    <span className="text-[11px] text-neutral-400 bg-neutral-800 px-1.5 py-0.5 rounded">
-                                      RPE {s.rpe}
-                                    </span>
-                                  )}
-                                </div>
-                              </div>
 
-                              <div className="flex items-center gap-1">
                                 <Button
+                                  size="sm"
                                   variant="ghost"
-                                  size="icon"
-                                  onClick={() => startEditingSet(s)}
-                                  className="h-7 w-7 text-neutral-400 hover:text-white"
+                                  onClick={() => {
+                                    setTemplateTimerRunning(false)
+                                    setTemplateTimerSeconds(currentTemplateItem.duration_seconds || 0)
+                                  }}
+                                  className="text-xs text-neutral-400 hover:text-white"
                                 >
-                                  <Pencil className="h-3.5 w-3.5" />
-                                </Button>
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  onClick={() => handleDeleteSet(s.id)}
-                                  disabled={submitting}
-                                  className="h-7 w-7 text-red-400 hover:text-red-300 hover:bg-red-950/40"
-                                >
-                                  <Trash2 className="h-3.5 w-3.5" />
+                                  <RotateCcw className="h-3.5 w-3.5" />
                                 </Button>
                               </div>
                             </div>
-                          )
-                        })}
-                      </div>
-                    </div>
-                  )
-                })()}
-
-                {/* INPUT FORM FOR NEXT SET */}
-                <form onSubmit={handleLogSet} className="space-y-4 pt-2 border-t border-neutral-800">
-                  <div className="text-xs font-semibold text-neutral-300 flex items-center justify-between">
-                    <span>
-                      Log Set #{sessionSets.filter(s => s.exercise_id === currentPlanEx.exercise_id).length + 1}
-                    </span>
-                    <span className="text-[11px] text-neutral-500 font-normal">
-                      Inputs tailored for {exType}
-                    </span>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-3">
-                    {(exType === "weighted" || exType === "bodyweight_weighted") && (
-                      <div>
-                        <label className="text-xs text-neutral-400 mb-1 block">
-                          {exType === "bodyweight_weighted" ? "Added Weight (kg)" : "Weight (kg)"}
-                        </label>
-                        <Input
-                          type="number"
-                          step="0.5"
-                          min="0"
-                          inputMode="decimal"
-                          placeholder="0.0"
-                          value={weight}
-                          onChange={e => setWeight(e.target.value === "" ? "" : Number(e.target.value))}
-                          required={exType === "weighted"}
-                        />
-                      </div>
-                    )}
-
-                    {(exType === "weighted" || exType === "bodyweight" || exType === "bodyweight_weighted") && (
-                      <div>
-                        <label className="text-xs text-neutral-400 mb-1 block">Reps</label>
-                        <Input
-                          type="number"
-                          min="1"
-                          inputMode="numeric"
-                          placeholder="10"
-                          value={reps}
-                          onChange={e => setReps(e.target.value === "" ? "" : Number(e.target.value))}
-                          required
-                        />
-                      </div>
-                    )}
-
-                    {(exType === "timed" || exType === "cardio") && (
-                      <div>
-                        <label className="text-xs text-neutral-400 mb-1 block">Duration (sec)</label>
-                        <Input
-                          type="number"
-                          min="1"
-                          inputMode="numeric"
-                          placeholder="60"
-                          value={durationSec}
-                          onChange={e => setDurationSec(e.target.value === "" ? "" : Number(e.target.value))}
-                          required
-                        />
-                      </div>
-                    )}
-                  </div>
-
-                  {/* COLLAPSIBLE MORE OPTIONS (RPE, Warmup, Notes) */}
-                  <div className="border border-neutral-800 rounded-md overflow-hidden bg-neutral-950/40">
-                    <button
-                      type="button"
-                      onClick={() => setShowMoreOptions(!showMoreOptions)}
-                      className="w-full px-3 py-2 text-xs text-neutral-400 hover:text-white flex items-center justify-between transition-colors"
-                    >
-                      <span>More options (RPE, Warmup set, Notes)</span>
-                      {showMoreOptions ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
-                    </button>
-
-                    {showMoreOptions && (
-                      <div className="p-3 border-t border-neutral-800/80 space-y-3 animate-in slide-in-from-top-2 duration-200">
-                        <div className="grid grid-cols-2 gap-3">
-                          <div>
-                            <label className="text-xs text-neutral-400 mb-1 block">RPE (1-10)</label>
-                            <Input
-                              type="number"
-                              step="0.5"
-                              min="1"
-                              max="10"
-                              inputMode="decimal"
-                              placeholder="8.0"
-                              value={rpe}
-                              onChange={e => setRpe(e.target.value === "" ? "" : Number(e.target.value))}
-                              className="h-8 text-xs"
-                            />
-                          </div>
-                          <div className="flex items-end pb-1.5">
-                            <label className="flex items-center gap-2 text-xs text-neutral-300 cursor-pointer">
-                              <input
-                                type="checkbox"
-                                checked={isWarmup}
-                                onChange={e => setIsWarmup(e.target.checked)}
-                                className="rounded bg-neutral-900 border-neutral-700 text-emerald-500"
-                              />
-                              <span className="flex items-center gap-1">
-                                <Flame className="h-3.5 w-3.5 text-orange-400" /> Warmup Set
-                              </span>
-                            </label>
-                          </div>
+                          ) : currentTemplateItem.reps ? (
+                            <div className="space-y-2 py-2">
+                              <div className="text-[11px] font-semibold text-neutral-400 uppercase tracking-wider">
+                                Target Repetitions
+                              </div>
+                              <div className="text-3xl font-bold font-mono text-emerald-400">
+                                {currentTemplateItem.reps} reps
+                              </div>
+                              {currentTemplateItem.sets && currentTemplateItem.sets > 1 && (
+                                <div className="text-xs text-neutral-400">
+                                  {currentTemplateItem.sets} sets
+                                </div>
+                              )}
+                            </div>
+                          ) : null}
                         </div>
 
+                        {/* NEXT / COMPLETE BUTTONS */}
+                        <div className="flex items-center justify-between gap-3 pt-2 max-w-sm mx-auto">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={handleSkipWarmup}
+                            className="text-xs text-neutral-400 hover:text-white"
+                          >
+                            <SkipForward className="h-3.5 w-3.5 mr-1" /> Skip Warm-Up
+                          </Button>
+
+                          <Button
+                            size="sm"
+                            onClick={handleNextWarmupItem}
+                            className="bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs px-5 shadow-lg"
+                          >
+                            {warmupTemplate.items && templateItemIndex + 1 < warmupTemplate.items.length
+                              ? "Next Movement →"
+                              : "Start Main Workout →"}
+                          </Button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="text-center py-6 text-xs text-neutral-400">
+                        No items found in warm-up template.
+                        <div className="mt-3">
+                          <Button size="sm" onClick={handleSkipWarmup}>Proceed to Main Workout</Button>
+                        </div>
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              )}
+
+              {/* ─────────────────────────────────────────────────────────────
+                  PHASE 3: COOLDOWN EXECUTION SCREEN
+                 ───────────────────────────────────────────────────────────── */}
+              {workoutPhase === "cooldown" && cooldownTemplate && (
+                <Card className="bg-neutral-900 border-indigo-900/60 shadow-xl overflow-hidden">
+                  <CardHeader className="bg-indigo-950/30 border-b border-indigo-900/40 p-4">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <Sparkles className="h-5 w-5 text-indigo-400" />
                         <div>
-                          <Input
-                            placeholder="Set notes (e.g. felt easy, clean form)"
-                            value={notes}
-                            onChange={e => setNotes(e.target.value)}
-                            className="h-8 text-xs"
-                          />
+                          <CardTitle className="text-sm font-bold text-indigo-300 uppercase tracking-wider">
+                            🧘 Cooldown
+                          </CardTitle>
+                          <div className="text-xs text-neutral-400">{cooldownTemplate.name}</div>
+                        </div>
+                      </div>
+
+                      {cooldownTemplate.items && (
+                        <div className="text-xs font-mono font-bold text-indigo-400 bg-indigo-950/80 px-2.5 py-1 rounded-full border border-indigo-800/60">
+                          {templateItemIndex + 1} / {cooldownTemplate.items.length}
+                        </div>
+                      )}
+                    </div>
+                  </CardHeader>
+
+                  <CardContent className="p-5 space-y-6">
+                    {currentTemplateItem ? (
+                      <div className="space-y-5 text-center py-2">
+                        <div>
+                          <h2 className="text-xl font-bold text-white">
+                            {currentTemplateItem.exercise?.name || `Movement #${currentTemplateItem.exercise_id}`}
+                          </h2>
+                          {currentTemplateItem.instruction && (
+                            <div className="inline-flex items-center gap-1.5 mt-2 text-xs text-indigo-300/90 bg-indigo-950/40 px-3 py-1 rounded-full border border-indigo-900/60 italic">
+                              <Info className="h-3.5 w-3.5 text-indigo-400 shrink-0" />
+                              {currentTemplateItem.instruction}
+                            </div>
+                          )}
+                        </div>
+
+                        {/* PRESCRIPTION / TIMER DISPLAY */}
+                        <div className="p-6 bg-neutral-950/80 rounded-xl border border-neutral-800 space-y-4 max-w-sm mx-auto">
+                          {currentTemplateItem.duration_seconds ? (
+                            <div className="space-y-3">
+                              <div className="text-[11px] font-semibold text-neutral-400 uppercase tracking-wider">
+                                Timed Duration
+                              </div>
+                              <div className="text-4xl font-extrabold font-mono text-indigo-400">
+                                {formatCountdown(templateTimerSeconds)}
+                              </div>
+
+                              <div className="flex items-center justify-center gap-2 pt-2">
+                                {!templateTimerRunning ? (
+                                  <Button
+                                    size="sm"
+                                    onClick={() => setTemplateTimerRunning(true)}
+                                    className="bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs px-4"
+                                  >
+                                    <Play className="h-3.5 w-3.5 mr-1 fill-white" /> START TIMER
+                                  </Button>
+                                ) : (
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() => setTemplateTimerRunning(false)}
+                                    className="border-indigo-800 text-indigo-300 hover:bg-indigo-950/50 text-xs px-4"
+                                  >
+                                    PAUSE
+                                  </Button>
+                                )}
+
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  onClick={() => {
+                                    setTemplateTimerRunning(false)
+                                    setTemplateTimerSeconds(currentTemplateItem.duration_seconds || 0)
+                                  }}
+                                  className="text-xs text-neutral-400 hover:text-white"
+                                >
+                                  <RotateCcw className="h-3.5 w-3.5" />
+                                </Button>
+                              </div>
+                            </div>
+                          ) : currentTemplateItem.reps ? (
+                            <div className="space-y-2 py-2">
+                              <div className="text-[11px] font-semibold text-neutral-400 uppercase tracking-wider">
+                                Target Repetitions
+                              </div>
+                              <div className="text-3xl font-bold font-mono text-emerald-400">
+                                {currentTemplateItem.reps} reps
+                              </div>
+                            </div>
+                          ) : null}
+                        </div>
+
+                        {/* NEXT / COMPLETE BUTTONS */}
+                        <div className="flex items-center justify-between gap-3 pt-2 max-w-sm mx-auto">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={handleSkipCooldown}
+                            className="text-xs text-neutral-400 hover:text-white"
+                          >
+                            <SkipForward className="h-3.5 w-3.5 mr-1" /> Skip Cooldown
+                          </Button>
+
+                          <Button
+                            size="sm"
+                            onClick={handleNextCooldownItem}
+                            className="bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs px-5 shadow-lg"
+                          >
+                            {cooldownTemplate.items && templateItemIndex + 1 < cooldownTemplate.items.length
+                              ? "Next Movement →"
+                              : "Finish Workout 🎉"}
+                          </Button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="text-center py-6 text-xs text-neutral-400">
+                        No items found in cooldown template.
+                        <div className="mt-3">
+                          <Button size="sm" onClick={handleSkipCooldown}>Finish Workout</Button>
                         </div>
                       </div>
                     )}
-                  </div>
+                  </CardContent>
+                </Card>
+              )}
 
-                  <Button
-                    type="submit"
-                    disabled={submitting}
-                    className="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-medium shadow-md"
-                  >
-                    <Check className="h-4 w-4 mr-2" />
-                    {submitting ? "Logging..." : "Log Set"}
-                  </Button>
-                </form>
-              </CardContent>
-            </Card>
+              {/* ─────────────────────────────────────────────────────────────
+                  PHASE 2: MAIN WORKOUT EXECUTION SCREEN (Existing Unchanged Flow)
+                 ───────────────────────────────────────────────────────────── */}
+              {workoutPhase === "main" && (
+                <>
+                  {/* EXERCISE STEPPER CAROUSEL */}
+                  {activePlanExercises.length > 0 && (
+                    <Card className="bg-neutral-900 border-neutral-800">
+                      <CardContent className="p-4 space-y-4">
+                        <div className="flex items-center justify-between border-b border-neutral-800 pb-3">
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs font-mono font-bold text-emerald-400 bg-emerald-950 px-2 py-0.5 rounded border border-emerald-800">
+                              {activeExerciseIndex + 1} / {activePlanExercises.length}
+                            </span>
+                            <h2 className="text-base font-bold text-white">
+                              {currentExercise?.name || "Exercise"}
+                            </h2>
+                          </div>
+
+                          <div className="flex items-center gap-1">
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              disabled={activeExerciseIndex === 0}
+                              onClick={() => setActiveExerciseIndex(prev => prev - 1)}
+                              className="h-8 w-8 text-neutral-300"
+                            >
+                              <ChevronLeft className="h-4 w-4" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              disabled={activeExerciseIndex === activePlanExercises.length - 1}
+                              onClick={() => setActiveExerciseIndex(prev => prev + 1)}
+                              className="h-8 w-8 text-neutral-300"
+                            >
+                              <ChevronRight className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        </div>
+
+                        {currentPlanEx && (
+                          <div className="flex flex-wrap items-center gap-4 text-xs text-neutral-400 bg-neutral-950 p-2.5 rounded-md border border-neutral-800/80">
+                            <div>Target: <span className="text-white font-medium">{currentPlanEx.target_sets} sets</span></div>
+                            {currentPlanEx.target_reps && <div>Reps: <span className="text-white font-medium">{currentPlanEx.target_reps}</span></div>}
+                            {currentPlanEx.target_weight_kg && <div>Target Wt: <span className="text-white font-medium">{currentPlanEx.target_weight_kg} kg</span></div>}
+                            {currentPlanEx.target_rest_seconds && <div>Rest: <span className="text-white font-medium">{currentPlanEx.target_rest_seconds}s</span></div>}
+                            {currentPlanEx.notes && <div className="text-neutral-500 italic w-full">{currentPlanEx.notes}</div>}
+                          </div>
+                        )}
+
+                        {/* PREVIOUS PERFORMANCE VIEW */}
+                        {currentExercise && (
+                          <PreviousPerformance exerciseId={currentExercise.id} currentSessionDate={date} />
+                        )}
+                      </CardContent>
+                    </Card>
+                  )}
+
+                  {/* LOG SET FORM */}
+                  {currentExercise && (
+                    <Card className="bg-neutral-900 border-neutral-800">
+                      <CardHeader className="pb-2">
+                        <CardTitle className="text-sm font-semibold flex items-center justify-between">
+                          <span>Log Set for {currentExercise.name}</span>
+                          <span className="text-xs font-mono font-normal text-neutral-400">
+                            Set #{sessionSets.filter(s => s.exercise_id === currentExercise.id).length + 1}
+                          </span>
+                        </CardTitle>
+                      </CardHeader>
+
+                      <CardContent>
+                        <form onSubmit={handleLogSet} className="space-y-3">
+                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                            {/* WEIGHT FIELD */}
+                            {(exType === "weighted" || exType === "bodyweight_weighted") && (
+                              <div>
+                                <label className="text-[11px] text-neutral-400 block mb-1">
+                                  {exType === "bodyweight_weighted" ? "+ Added Weight (kg)" : "Weight (kg)"}
+                                </label>
+                                <Input
+                                  type="number"
+                                  step="0.5"
+                                  min="0.5"
+                                  placeholder="0.0"
+                                  value={weight}
+                                  onChange={e => setWeight(e.target.value === "" ? "" : Number(e.target.value))}
+                                  className="h-9 text-sm"
+                                  required={exType === "weighted"}
+                                />
+                              </div>
+                            )}
+
+                            {/* REPS FIELD */}
+                            {exType !== "timed" && (
+                              <div>
+                                <label className="text-[11px] text-neutral-400 block mb-1">Reps</label>
+                                <Input
+                                  type="number"
+                                  min="1"
+                                  placeholder="10"
+                                  value={reps}
+                                  onChange={e => setReps(e.target.value === "" ? "" : Number(e.target.value))}
+                                  className="h-9 text-sm"
+                                  required={exType !== "timed"}
+                                />
+                              </div>
+                            )}
+
+                            {/* DURATION FIELD */}
+                            {(exType === "timed" || exType === "cardio") && (
+                              <div>
+                                <label className="text-[11px] text-neutral-400 block mb-1">Duration (sec)</label>
+                                <Input
+                                  type="number"
+                                  min="1"
+                                  placeholder="60"
+                                  value={durationSec}
+                                  onChange={e => setDurationSec(e.target.value === "" ? "" : Number(e.target.value))}
+                                  className="h-9 text-sm"
+                                  required={exType === "timed"}
+                                />
+                              </div>
+                            )}
+
+                            {/* RPE FIELD */}
+                            <div>
+                              <label className="text-[11px] text-neutral-400 block mb-1">RPE (1–10)</label>
+                              <Input
+                                type="number"
+                                step="0.5"
+                                min="1"
+                                max="10"
+                                placeholder="8.0"
+                                value={rpe}
+                                onChange={e => setRpe(e.target.value === "" ? "" : Number(e.target.value))}
+                                className="h-9 text-sm"
+                              />
+                            </div>
+                          </div>
+
+                          {/* COLLAPSIBLE MORE OPTIONS */}
+                          <div className="pt-1">
+                            <button
+                              type="button"
+                              onClick={() => setShowMoreOptions(prev => !prev)}
+                              className="text-[11px] text-neutral-400 hover:text-neutral-200 flex items-center gap-1"
+                            >
+                              {showMoreOptions ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+                              <span>More options (Warmup set, Notes)</span>
+                            </button>
+
+                            {showMoreOptions && (
+                              <div className="mt-2.5 space-y-3 p-3 bg-neutral-950 border border-neutral-800 rounded-md text-xs">
+                                <div className="flex items-center gap-2">
+                                  <input
+                                    type="checkbox"
+                                    id="isWarmup"
+                                    checked={isWarmup}
+                                    onChange={e => setIsWarmup(e.target.checked)}
+                                    className="rounded border-neutral-700 bg-neutral-900 text-emerald-500 focus:ring-emerald-500 h-4 w-4"
+                                  />
+                                  <label htmlFor="isWarmup" className="text-neutral-300 flex items-center gap-1">
+                                    <Flame className="h-3.5 w-3.5 text-amber-400" /> Warmup Set (Excluded from PRs & Volume)
+                                  </label>
+                                </div>
+
+                                <div>
+                                  <label className="text-[11px] text-neutral-400 block mb-1">Notes</label>
+                                  <Input
+                                    placeholder="e.g. Easy set, good form"
+                                    value={notes}
+                                    onChange={e => setNotes(e.target.value)}
+                                    className="h-8 text-xs"
+                                  />
+                                </div>
+                              </div>
+                            )}
+                          </div>
+
+                          <Button
+                            type="submit"
+                            disabled={submitting}
+                            className="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold h-10"
+                          >
+                            <Plus className="h-4 w-4 mr-1" /> Log Set
+                          </Button>
+                        </form>
+                      </CardContent>
+                    </Card>
+                  )}
+
+                  {/* LOGGED SETS FOR SESSION LIST */}
+                  <Card className="bg-neutral-900 border-neutral-800">
+                    <CardHeader className="pb-2">
+                      <CardTitle className="text-sm font-semibold flex items-center justify-between">
+                        <span>Logged Sets ({sessionSets.length})</span>
+                      </CardTitle>
+                    </CardHeader>
+
+                    <CardContent className="space-y-2">
+                      {sessionSets.length === 0 ? (
+                        <div className="text-center py-6 text-xs text-neutral-500 border border-dashed border-neutral-800 rounded-md">
+                          No sets logged for this session yet.
+                        </div>
+                      ) : (
+                        <div className="space-y-1.5">
+                          {sessionSets.map((s) => {
+                            const setEx = s.exercise || exercises.find(e => e.id === s.exercise_id)
+                            const isEditing = editingSetId === s.id
+
+                            return (
+                              <div
+                                key={s.id}
+                                className="p-3 bg-neutral-950 border border-neutral-800 rounded-md text-xs space-y-2"
+                              >
+                                {!isEditing ? (
+                                  <div className="flex items-center justify-between">
+                                    <div className="flex items-center gap-2.5">
+                                      <span className="font-mono text-neutral-500 font-bold">#{s.set_number}</span>
+                                      <div>
+                                        <div className="font-semibold text-white">
+                                          {setEx?.name || `Exercise #${s.exercise_id}`}
+                                        </div>
+                                        <div className="text-[11px] text-neutral-400 flex items-center gap-2 mt-0.5">
+                                          {s.weight_kg && <span>{s.weight_kg} kg</span>}
+                                          {s.reps && <span>× {s.reps} reps</span>}
+                                          {s.duration_seconds && <span>{s.duration_seconds}s</span>}
+                                          {s.rpe && <span className="text-amber-400 font-mono">@ RPE {s.rpe}</span>}
+                                          {s.is_warmup && (
+                                            <span className="text-amber-400 font-semibold flex items-center gap-0.5">
+                                              <Flame className="h-3 w-3" /> Warmup
+                                            </span>
+                                          )}
+                                        </div>
+                                        {s.notes && <div className="text-[11px] text-neutral-500 italic mt-0.5">{s.notes}</div>}
+                                      </div>
+                                    </div>
+
+                                    <div className="flex items-center gap-1">
+                                      <Button
+                                        variant="ghost"
+                                        size="icon"
+                                        onClick={() => handleStartEditSet(s)}
+                                        className="h-7 w-7 text-neutral-400 hover:text-white"
+                                      >
+                                        <Pencil className="h-3.5 w-3.5" />
+                                      </Button>
+                                      <Button
+                                        variant="ghost"
+                                        size="icon"
+                                        onClick={() => handleDeleteSet(s.id)}
+                                        className="h-7 w-7 text-red-400 hover:text-red-300"
+                                      >
+                                        <Trash2 className="h-3.5 w-3.5" />
+                                      </Button>
+                                    </div>
+                                  </div>
+                                ) : (
+                                  /* INLINE EDIT FORM */
+                                  <div className="space-y-2.5 pt-1">
+                                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                                      <div>
+                                        <label className="text-[10px] text-neutral-400">Weight (kg)</label>
+                                        <Input
+                                          type="number"
+                                          step="0.5"
+                                          value={editWeight}
+                                          onChange={e => setEditWeight(e.target.value === "" ? "" : Number(e.target.value))}
+                                          className="h-7 text-xs"
+                                        />
+                                      </div>
+                                      <div>
+                                        <label className="text-[10px] text-neutral-400">Reps</label>
+                                        <Input
+                                          type="number"
+                                          value={editReps}
+                                          onChange={e => setEditReps(e.target.value === "" ? "" : Number(e.target.value))}
+                                          className="h-7 text-xs"
+                                        />
+                                      </div>
+                                      <div>
+                                        <label className="text-[10px] text-neutral-400">Duration (s)</label>
+                                        <Input
+                                          type="number"
+                                          value={editDurationSec}
+                                          onChange={e => setEditDurationSec(e.target.value === "" ? "" : Number(e.target.value))}
+                                          className="h-7 text-xs"
+                                        />
+                                      </div>
+                                      <div>
+                                        <label className="text-[10px] text-neutral-400">RPE</label>
+                                        <Input
+                                          type="number"
+                                          step="0.5"
+                                          value={editRpe}
+                                          onChange={e => setEditRpe(e.target.value === "" ? "" : Number(e.target.value))}
+                                          className="h-7 text-xs"
+                                        />
+                                      </div>
+                                    </div>
+
+                                    <div className="flex items-center justify-between gap-2 pt-1">
+                                      <label className="flex items-center gap-1.5 text-[11px] text-neutral-300">
+                                        <input
+                                          type="checkbox"
+                                          checked={editIsWarmup}
+                                          onChange={e => setEditIsWarmup(e.target.checked)}
+                                          className="rounded border-neutral-700 bg-neutral-900 text-emerald-500 h-3.5 w-3.5"
+                                        />
+                                        Warmup
+                                      </label>
+
+                                      <div className="flex items-center gap-1">
+                                        <Button
+                                          size="sm"
+                                          variant="ghost"
+                                          onClick={() => setEditingSetId(null)}
+                                          className="h-7 text-xs"
+                                        >
+                                          Cancel
+                                        </Button>
+                                        <Button
+                                          size="sm"
+                                          onClick={() => handleSaveEditSet(s.id)}
+                                          className="h-7 text-xs bg-emerald-600 hover:bg-emerald-500 text-white"
+                                        >
+                                          Save
+                                        </Button>
+                                      </div>
+                                    </div>
+                                  </div>
+                                )}
+                              </div>
+                            )
+                          })}
+                        </div>
+                      )}
+
+                      {/* FINISH WORKOUT BUTTON */}
+                      <div className="pt-4">
+                        <Button
+                          onClick={handleFinishMainWorkoutClick}
+                          disabled={submitting}
+                          size="lg"
+                          className="w-full h-12 text-sm font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg"
+                        >
+                          <CheckCircle2 className="h-5 w-5 mr-2" />
+                          {cooldownTemplate?.items && cooldownTemplate.items.length > 0
+                            ? "Complete Main Workout → Enter Cooldown"
+                            : "FINISH WORKOUT"}
+                        </Button>
+                      </div>
+                    </CardContent>
+                  </Card>
+                </>
+              )}
+            </div>
           ) : (
-            <Card>
-              <CardContent className="p-6 text-center text-neutral-400">
-                No exercises found in this active workout plan.
-              </CardContent>
-            </Card>
-          )}
-        </div>
-      ) : (
-        /* ========================================================================= */
-        /* MODE 2: PRE-WORKOUT DASHBOARD (NO ACTIVE SESSION)                         */
-        /* ========================================================================= */
-        <div className="space-y-6">
-          {plans.length === 0 ? (
-            /* EMPTY STATE: NO WORKOUT PLANS */
-            <Card className="border-dashed border-neutral-800 bg-neutral-900/30">
-              <CardContent className="py-12 px-6 text-center space-y-4">
-                <div className="w-12 h-12 rounded-full bg-emerald-950/80 border border-emerald-800 flex items-center justify-center mx-auto text-emerald-400">
-                  <Dumbbell className="h-6 w-6" />
-                </div>
-                <div>
-                  <h3 className="text-lg font-bold text-white">No workout plan yet</h3>
-                  <p className="text-xs text-neutral-400 max-w-sm mx-auto mt-1">
-                    Fitness OS uses plan-driven workouts to ensure consistent, targeted progress. Create your first workout plan to begin logging!
-                  </p>
-                </div>
-                <Button
-                  size="lg"
-                  onClick={() => {
-                    setEditingPlan(null)
-                    setIsPlanModalOpen(true)
-                  }}
-                  className="bg-emerald-600 hover:bg-emerald-500 text-white px-8"
-                >
-                  <Plus className="h-4 w-4 mr-2" /> CREATE YOUR FIRST PLAN
-                </Button>
-              </CardContent>
-            </Card>
-          ) : (
-            /* PRE-WORKOUT PLAN SELECTOR & OVERVIEW */
+            /* PRE-WORKOUT VIEW: SELECT & START PLAN */
             <div className="space-y-6">
-              {/* PLAN SELECTION TABS / DROPDOWN */}
-              <Card className="border-neutral-800 bg-neutral-900/60">
-                <CardHeader className="pb-3">
+              <Card className="bg-neutral-900 border-neutral-800">
+                <CardHeader>
                   <div className="flex items-center justify-between">
-                    <CardTitle className="text-base">Today&apos;s Workout Plan</CardTitle>
+                    <CardTitle className="text-base font-semibold">Workout Plans</CardTitle>
                     <Button
                       variant="ghost"
                       size="sm"
@@ -911,7 +1303,7 @@ function WorkoutContent() {
                   </div>
                 </CardHeader>
 
-                <CardContent className="space-y-4">
+                <CardContent className="space-y-6">
                   {/* Select plan if multiple exist */}
                   {plans.length > 1 && (
                     <div>
@@ -936,6 +1328,22 @@ function WorkoutContent() {
                         <div className="font-bold text-white text-lg">{activeSelectedPlan.name}</div>
                         {activeSelectedPlan.description && (
                           <p className="text-xs text-neutral-400 mt-1">{activeSelectedPlan.description}</p>
+                        )}
+
+                        {/* Warmup & Cooldown summary badges if attached */}
+                        {(activeSelectedPlan.warmup_template_name || activeSelectedPlan.cooldown_template_name) && (
+                          <div className="flex flex-wrap items-center gap-2 pt-2 text-xs">
+                            {activeSelectedPlan.warmup_template_name && (
+                              <span className="inline-flex items-center gap-1 bg-amber-950/40 text-amber-300 border border-amber-800/60 px-2.5 py-0.5 rounded-full text-[11px]">
+                                <Flame className="h-3 w-3 text-amber-400" /> Warm-Up: {activeSelectedPlan.warmup_template_name}
+                              </span>
+                            )}
+                            {activeSelectedPlan.cooldown_template_name && (
+                              <span className="inline-flex items-center gap-1 bg-indigo-950/40 text-indigo-300 border border-indigo-800/60 px-2.5 py-0.5 rounded-full text-[11px]">
+                                <Sparkles className="h-3 w-3 text-indigo-400" /> Cooldown: {activeSelectedPlan.cooldown_template_name}
+                              </span>
+                            )}
+                          </div>
                         )}
                       </div>
 
@@ -999,6 +1407,51 @@ function WorkoutContent() {
                       </Button>
                     </div>
                   )}
+
+                  {/* REUSABLE WARM-UP & COOLDOWN TEMPLATES SECTION */}
+                  {templates.length > 0 && (
+                    <div className="pt-6 border-t border-neutral-800/80 space-y-3">
+                      <div className="flex items-center justify-between">
+                        <h3 className="text-xs font-semibold text-neutral-400 uppercase tracking-wider flex items-center gap-1.5">
+                          <Sparkles className="h-3.5 w-3.5 text-indigo-400" /> Templates
+                        </h3>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        {templates.map(tpl => (
+                          <div
+                            key={tpl.id}
+                            className="p-3.5 bg-neutral-950 border border-neutral-800 rounded-lg flex items-center justify-between hover:border-neutral-700 transition-colors"
+                          >
+                            <div className="space-y-0.5 min-w-0 pr-2">
+                              <div className="text-xs font-semibold text-white flex items-center gap-1.5 truncate">
+                                {tpl.template_type === "warmup" ? (
+                                  <Flame className="h-3.5 w-3.5 text-amber-400 shrink-0" />
+                                ) : (
+                                  <Sparkles className="h-3.5 w-3.5 text-indigo-400 shrink-0" />
+                                )}
+                                <span className="truncate">{tpl.name}</span>
+                              </div>
+                              <div className="text-[11px] text-neutral-400 truncate">
+                                {tpl.items?.length || 0} movements {tpl.description ? `· ${tpl.description}` : ""}
+                              </div>
+                            </div>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => {
+                                setSelectedTemplateId(tpl.id)
+                                setIsTemplateModalOpen(true)
+                              }}
+                              className="h-7 text-[11px] font-semibold tracking-wide border-neutral-700 hover:bg-neutral-800 px-3 shrink-0"
+                            >
+                              VIEW
+                            </Button>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </CardContent>
               </Card>
             </div>
@@ -1027,6 +1480,16 @@ function WorkoutContent() {
           setExercises(prev => [...prev.filter(e => e.id !== newEx.id), newEx])
           void loadData()
         }}
+      />
+
+      {/* TEMPLATE DETAIL MODAL */}
+      <TemplateDetailModal
+        isOpen={isTemplateModalOpen}
+        onClose={() => {
+          setIsTemplateModalOpen(false)
+          setSelectedTemplateId(null)
+        }}
+        templateId={selectedTemplateId}
       />
 
       {/* FINISHED WORKOUT SUMMARY MODAL */}

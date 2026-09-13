@@ -9,6 +9,7 @@ from app.config import settings
 from app.routers import profile as profile_router
 from app.routers import exercise as exercise_router
 from app.routers import workout_plan as workout_plan_router
+from app.routers import workout_template as workout_template_router
 from app.routers import workout_session as workout_session_router
 from app.routers import workout_set as workout_set_router
 from app.routers import workout_history as workout_history_router
@@ -30,6 +31,16 @@ from app.database import Base, engine
 
 def create_app() -> FastAPI:
     Base.metadata.create_all(bind=engine)
+    try:
+        from scripts.seed_exercises import seed_foundation_templates
+        from app.database import SessionLocal
+        db = SessionLocal()
+        try:
+            seed_foundation_templates(db)
+        finally:
+            db.close()
+    except Exception as e:
+        print(f"Seed warning: {e}")
 
     app = FastAPI(
         title=settings.APP_TITLE,
@@ -72,6 +83,11 @@ def create_app() -> FastAPI:
         workout_plan_router.router,
         prefix="/api/workout-plans",
         tags=["Workout Plans"],
+    )
+    app.include_router(
+        workout_template_router.router,
+        prefix="/api/workout-templates",
+        tags=["Workout Templates"],
     )
     app.include_router(
         workout_session_router.router,

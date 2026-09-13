@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session, joinedload
 from sqlalchemy.exc import IntegrityError
 
 from app.database import get_db
-from app.models.workout import Exercise, WorkoutPlan, WorkoutPlanExercise
+from app.models.workout import Exercise, WorkoutPlan, WorkoutPlanExercise, WorkoutTemplate
 from app.schemas.exercise import ExerciseResponse
 from app.schemas.workout import (
     WorkoutPlanCreate,
@@ -23,26 +23,54 @@ from app.schemas.workout import (
 
 router = APIRouter()
 
+def validate_plan_templates(db: Session, warmup_id: int | None, cooldown_id: int | None):
+    if warmup_id is not None:
+        tpl = db.get(WorkoutTemplate, warmup_id)
+        if not tpl or tpl.template_type != "warmup":
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "Invalid warmup template ID")
+    if cooldown_id is not None:
+        tpl = db.get(WorkoutTemplate, cooldown_id)
+        if not tpl or tpl.template_type != "cooldown":
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "Invalid cooldown template ID")
+
+def to_plan_response(plan: WorkoutPlan) -> WorkoutPlanResponse:
+    resp = WorkoutPlanResponse.model_validate(plan)
+    if plan.warmup_template:
+        resp.warmup_template_name = plan.warmup_template.name
+    if plan.cooldown_template:
+        resp.cooldown_template_name = plan.cooldown_template.name
+    return resp
+
 # ── Workout Plan ──────────────────────────────────────────────────────────────
 
 @router.post("", response_model=WorkoutPlanResponse, status_code=status.HTTP_201_CREATED)
 def create_workout_plan(payload: WorkoutPlanCreate, db: Session = Depends(get_db)):
+    validate_plan_templates(db, payload.warmup_template_id, payload.cooldown_template_id)
     plan = WorkoutPlan(**payload.model_dump())
     db.add(plan)
     db.commit()
     db.refresh(plan)
-    return plan
+    return to_plan_response(plan)
 
 @router.get("", response_model=List[WorkoutPlanResponse])
 def get_workout_plans(db: Session = Depends(get_db)):
-    return db.execute(select(WorkoutPlan).order_by(WorkoutPlan.name)).scalars().all()
+    plans = db.execute(
+        select(WorkoutPlan)
+        .options(joinedload(WorkoutPlan.warmup_template), joinedload(WorkoutPlan.cooldown_template))
+        .order_by(WorkoutPlan.name)
+    ).scalars().all()
+    return [to_plan_response(p) for p in plans]
 
 @router.get("/{plan_id}", response_model=WorkoutPlanResponse)
 def get_workout_plan(plan_id: int, db: Session = Depends(get_db)):
-    plan = db.get(WorkoutPlan, plan_id)
+    plan = db.execute(
+        select(WorkoutPlan)
+        .where(WorkoutPlan.id == plan_id)
+        .options(joinedload(WorkoutPlan.warmup_template), joinedload(WorkoutPlan.cooldown_template))
+    ).scalar_one_or_none()
     if not plan:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Workout plan not found")
-    return plan
+    return to_plan_response(plan)
 
 @router.put("/{plan_id}", response_model=WorkoutPlanResponse)
 def update_workout_plan(plan_id: int, payload: WorkoutPlanUpdate, db: Session = Depends(get_db)):
@@ -50,12 +78,17 @@ def update_workout_plan(plan_id: int, payload: WorkoutPlanUpdate, db: Session = 
     if not plan:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Workout plan not found")
     
-    for key, value in payload.model_dump(exclude_unset=True).items():
+    data = payload.model_dump(exclude_unset=True)
+    warmup_id = data.get("warmup_template_id", plan.warmup_template_id)
+    cooldown_id = data.get("cooldown_template_id", plan.cooldown_template_id)
+    validate_plan_templates(db, warmup_id, cooldown_id)
+
+    for key, value in data.items():
         setattr(plan, key, value)
         
     db.commit()
     db.refresh(plan)
-    return plan
+    return to_plan_response(plan)
 
 @router.delete("/{plan_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_workout_plan(plan_id: int, db: Session = Depends(get_db)):

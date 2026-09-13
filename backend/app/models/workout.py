@@ -100,6 +100,68 @@ class Exercise(Base):
         return f"<Exercise name={self.name!r} type={self.exercise_type!r}>"
 
 
+
+class WorkoutTemplate(Base):
+    __tablename__ = "workout_template"
+
+    __table_args__ = (
+        CheckConstraint(
+            "template_type IN ('warmup', 'cooldown')",
+            name="ck_template_type",
+        ),
+        Index("ix_workout_template_type", "template_type"),
+        Index("ix_workout_template_is_active", "is_active"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    name: Mapped[str] = mapped_column(String(100), nullable=False)
+    template_type: Mapped[str] = mapped_column(String(20), nullable=False)
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    is_system: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    created_at: Mapped[datetime.datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    updated_at: Mapped[datetime.datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now()
+    )
+
+    items: Mapped[list["WorkoutTemplateItem"]] = relationship(
+        "WorkoutTemplateItem", back_populates="template", cascade="all, delete-orphan", order_by="WorkoutTemplateItem.position"
+    )
+
+    def __repr__(self) -> str:
+        return f"<WorkoutTemplate name={self.name!r} type={self.template_type!r}>"
+
+
+class WorkoutTemplateItem(Base):
+    __tablename__ = "workout_template_item"
+
+    __table_args__ = (
+        UniqueConstraint("template_id", "position", name="uq_template_item_position"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    template_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("workout_template.id", ondelete="CASCADE"), nullable=False
+    )
+    exercise_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("exercise.id", ondelete="RESTRICT"), nullable=False
+    )
+    position: Mapped[int] = mapped_column(SmallInteger, nullable=False)
+    sets: Mapped[int | None] = mapped_column(SmallInteger, nullable=True, default=1)
+    reps: Mapped[int | None] = mapped_column(SmallInteger, nullable=True)
+    duration_seconds: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    instruction: Mapped[str | None] = mapped_column(Text, nullable=True)
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+    template: Mapped["WorkoutTemplate"] = relationship("WorkoutTemplate", back_populates="items")
+    exercise: Mapped["Exercise"] = relationship("Exercise")
+
+    def __repr__(self) -> str:
+        return f"<WorkoutTemplateItem template={self.template_id} pos={self.position}>"
+
+
 class WorkoutPlan(Base):
     __tablename__ = "workout_plan"
 
@@ -107,6 +169,12 @@ class WorkoutPlan(Base):
     name: Mapped[str] = mapped_column(String(100), nullable=False)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    warmup_template_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("workout_template.id", ondelete="SET NULL"), nullable=True
+    )
+    cooldown_template_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("workout_template.id", ondelete="SET NULL"), nullable=True
+    )
     created_at: Mapped[datetime.datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
@@ -119,6 +187,12 @@ class WorkoutPlan(Base):
     )
     sessions: Mapped[list["WorkoutSession"]] = relationship(
         "WorkoutSession", back_populates="plan"
+    )
+    warmup_template: Mapped["WorkoutTemplate | None"] = relationship(
+        "WorkoutTemplate", foreign_keys=[warmup_template_id]
+    )
+    cooldown_template: Mapped["WorkoutTemplate | None"] = relationship(
+        "WorkoutTemplate", foreign_keys=[cooldown_template_id]
     )
 
     def __repr__(self) -> str:

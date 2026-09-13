@@ -15,6 +15,8 @@ class WorkoutPlanBase(BaseModel):
     name: str = Field(..., min_length=1, max_length=100)
     description: Optional[str] = None
     is_active: bool = True
+    warmup_template_id: Optional[int] = None
+    cooldown_template_id: Optional[int] = None
 
 class WorkoutPlanCreate(WorkoutPlanBase):
     pass
@@ -23,10 +25,14 @@ class WorkoutPlanUpdate(BaseModel):
     name: Optional[str] = Field(None, min_length=1, max_length=100)
     description: Optional[str] = None
     is_active: Optional[bool] = None
+    warmup_template_id: Optional[int] = None
+    cooldown_template_id: Optional[int] = None
 
 class WorkoutPlanResponse(WorkoutPlanBase):
     model_config = ConfigDict(from_attributes=True)
     id: int
+    warmup_template_name: Optional[str] = None
+    cooldown_template_name: Optional[str] = None
     created_at: datetime
     updated_at: datetime
 
