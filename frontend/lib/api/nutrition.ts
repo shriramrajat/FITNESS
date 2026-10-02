@@ -119,6 +119,34 @@ export interface WeeklyAnalyticsResponse {
   daily_breakdown: WeeklyAnalyticsDay[];
 }
 
+export interface ScaledItem {
+  food_id: number;
+  food_name: string;
+  original_quantity_g: number;
+  scaled_quantity_g: number;
+  scaled_calories: number;
+  scaled_protein_g: number;
+  scaled_carbs_g: number;
+  scaled_fat_g: number;
+  scaled_fiber_g: number;
+}
+
+export interface RecipeMultiplierResponse {
+  quick_meal_id: number;
+  quick_meal_name: string;
+  multiplier: number;
+  target_servings: number;
+  scaled_items: ScaledItem[];
+  scaled_totals: MealTotals;
+  per_serving_totals: MealTotals;
+}
+
+export interface LogDailyPlanResponse {
+  date: string;
+  logged_meals_count: number;
+  logged_meals: Meal[];
+}
+
 export const SLOT_LABELS: Record<string, string> = {
   main_meal_1: 'Main Meal',
   short_meal: 'Short Meal',
@@ -181,6 +209,19 @@ export const nutritionApi = {
   deleteWeeklyPlanOption: (optionId: number) =>
     api.delete(`/api/nutrition/weekly-plan/options/${optionId}`),
 
+  // ── Recipe Multiplier & Daily Fast Logger ───────────────────────────────────
+
+  getRecipeMultiplier: (data: {
+    quick_meal_id: number;
+    multiplier: number;
+    target_servings: number;
+  }) => api.post<RecipeMultiplierResponse>('/api/nutrition/recipe-multiplier', data),
+
+  logDailyPlan: (data: {
+    date: string;
+    selections: Record<string, string>;
+  }) => api.post<LogDailyPlanResponse>('/api/nutrition/log-daily-plan', data),
+
   // ── Weekly Analytics ───────────────────────────────────────────────────────
 
   getWeeklyAnalytics: (startDate: string, endDate: string) =>
@@ -188,4 +229,5 @@ export const nutritionApi = {
       params: { start_date: startDate, end_date: endDate },
     }),
 };
+
 
