@@ -223,3 +223,101 @@ class QuickMealResponse(BaseModel):
 class QuickMealLogRequest(BaseModel):
     date: date
     name: Optional[str] = Field(None, max_length=100, description="Override meal name")
+
+
+# ── Weekly Meal Plan ─────────────────────────────────────────────────────────
+
+VALID_WEEKDAYS = {0, 1, 2, 3, 4, 5, 6}
+VALID_SLOTS = {"main_meal_1", "short_meal", "dinner"}
+VALID_OPTIONS = {"A", "B", "C"}
+
+# Maps slot_key → the meal_type used when logging
+SLOT_TO_MEAL_TYPE: dict[str, str] = {
+    "main_meal_1": "lunch",
+    "short_meal": "snack",
+    "dinner": "dinner",
+}
+
+
+class WeeklyPlanOptionUpsert(BaseModel):
+    weekday: int = Field(..., ge=0, le=6, description="0=Monday, 6=Sunday")
+    slot_key: str = Field(..., description="main_meal_1 | short_meal | dinner")
+    option_key: str = Field(..., description="A | B | C")
+    quick_meal_id: int = Field(..., description="ID of the saved meal template")
+
+    def validate_fields(self) -> None:
+        if self.slot_key not in VALID_SLOTS:
+            raise ValueError(f"slot_key must be one of {VALID_SLOTS}")
+        if self.option_key not in VALID_OPTIONS:
+            raise ValueError(f"option_key must be one of {VALID_OPTIONS}")
+
+
+class WeeklyPlanOptionResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    weekday: int
+    slot_key: str
+    option_key: str
+    quick_meal_id: Optional[int] = None
+    quick_meal: Optional[QuickMealResponse] = None
+    created_at: datetime
+    updated_at: datetime
+
+
+class WeeklyPlanDaySlot(BaseModel):
+    slot_key: str
+    meal_type: str          # mapped from slot_key
+    options: dict[str, Optional[WeeklyPlanOptionResponse]]   # A, B, C
+
+
+class WeeklyPlanDaySummary(BaseModel):
+    weekday: int
+    weekday_name: str
+    slots: list[WeeklyPlanDaySlot]
+
+
+class WeeklyPlanResponse(BaseModel):
+    days: list[WeeklyPlanDaySummary]
+
+
+# ── Recipe Multiplier & Daily Fast Logger Schemas ──────────────────────────────
+
+class RecipeMultiplierRequest(BaseModel):
+    quick_meal_id: int
+    multiplier: float = Field(..., gt=0, description="Multiplier factor e.g. 1.5, 2.0")
+    target_servings: int = Field(1, ge=1, description="Number of servings to divide batch totals into")
+
+
+class ScaledItem(BaseModel):
+    food_id: int
+    food_name: str
+    original_quantity_g: Decimal
+    scaled_quantity_g: Decimal
+    scaled_calories: Decimal
+    scaled_protein_g: Decimal
+    scaled_carbs_g: Decimal
+    scaled_fat_g: Decimal
+    scaled_fiber_g: Decimal
+
+
+class RecipeMultiplierResponse(BaseModel):
+    quick_meal_id: int
+    quick_meal_name: str
+    multiplier: float
+    target_servings: int
+    scaled_items: List[ScaledItem]
+    scaled_totals: MealTotals
+    per_serving_totals: MealTotals
+
+
+class LogDailyPlanRequest(BaseModel):
+    date: date
+    selections: dict[str, str] = Field(..., description="Mapping slot_key ('main_meal_1', 'short_meal', 'dinner') -> option_key ('A', 'B', 'C')")
+
+
+class LogDailyPlanResponse(BaseModel):
+    date: date
+    logged_meals_count: int
+    logged_meals: List[MealResponse]
+
+

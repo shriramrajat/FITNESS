@@ -111,21 +111,27 @@ def seed_foundation_templates(db):
     Idempotent seeding of Foundation exercises and Foundation Warm-Up / Cooldown templates.
     """
     # 1. Seed categories
+    existing_cats = {cat.name: cat for cat in db.execute(select(ExerciseCategory)).scalars().all()}
     category_map = {}
     for cat_name in CATEGORIES:
-        cat = db.execute(select(ExerciseCategory).where(ExerciseCategory.name == cat_name)).scalar_one_or_none()
-        if not cat:
+        if cat_name not in existing_cats:
             cat = ExerciseCategory(name=cat_name)
             db.add(cat)
-            db.flush()
+            existing_cats[cat_name] = cat
+        category_map[cat_name] = existing_cats[cat_name].id
+    db.flush()
+
+    # Re-assign IDs for newly added categories
+    for cat_name, cat in existing_cats.items():
         category_map[cat_name] = cat.id
 
     # 2. Seed exercises
-    exercise_map = {}
+    existing_exs = {ex.name: ex for ex in db.execute(select(Exercise)).scalars().all()}
+    exercise_map = {ex.name: ex.id for ex in existing_exs.values()}
+
     for ex_data in EXERCISES:
         ex_name = ex_data["name"]
-        ex = db.execute(select(Exercise).where(Exercise.name == ex_name)).scalar_one_or_none()
-        if not ex:
+        if ex_name not in existing_exs:
             ex = Exercise(
                 category_id=category_map[ex_data["category"]],
                 name=ex_name,
@@ -133,13 +139,11 @@ def seed_foundation_templates(db):
                 is_unilateral=ex_data["is_unilateral"],
             )
             db.add(ex)
-            db.flush()
-        exercise_map[ex_name] = ex.id
+            existing_exs[ex_name] = ex
 
-    # Also map all existing exercises in DB
-    all_exs = db.execute(select(Exercise)).scalars().all()
-    for ex in all_exs:
-        exercise_map[ex.name] = ex.id
+    db.flush()
+    for ex_name, ex in existing_exs.items():
+        exercise_map[ex_name] = ex.id
 
     # 3. Seed Foundation Warm-Up
     warmup_tpl = db.execute(

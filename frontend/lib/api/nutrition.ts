@@ -66,6 +66,67 @@ export interface QuickMeal {
   totals?: MealTotals;
 }
 
+// ── Weekly Plan types ─────────────────────────────────────────────────────────
+
+export interface WeeklyPlanOption {
+  id: number;
+  weekday: number;
+  slot_key: string;
+  option_key: string;
+  quick_meal_id: number | null;
+  quick_meal: QuickMeal | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface WeeklyPlanDaySlot {
+  slot_key: string;
+  meal_type: string;
+  options: { A: WeeklyPlanOption | null; B: WeeklyPlanOption | null; C: WeeklyPlanOption | null };
+}
+
+export interface WeeklyPlanDaySummary {
+  weekday: number;
+  weekday_name: string;
+  slots: WeeklyPlanDaySlot[];
+}
+
+export interface WeeklyPlanResponse {
+  days: WeeklyPlanDaySummary[];
+}
+
+export interface WeeklyAnalyticsDay {
+  date: string;
+  calories: number;
+  protein_g: number;
+  carbs_g: number;
+  fat_g: number;
+  has_data: boolean;
+  meets_calorie_target: boolean | null;
+  meets_protein_target: boolean | null;
+}
+
+export interface WeeklyAnalyticsResponse {
+  start_date: string;
+  end_date: string;
+  calorie_target: number | null;
+  protein_target_g: number | null;
+  days_with_data: number;
+  avg_calories: number | null;
+  avg_protein_g: number | null;
+  days_meeting_calorie_target: number | null;
+  days_meeting_protein_target: number | null;
+  daily_breakdown: WeeklyAnalyticsDay[];
+}
+
+export const SLOT_LABELS: Record<string, string> = {
+  main_meal_1: 'Main Meal',
+  short_meal: 'Short Meal',
+  dinner: 'Dinner',
+};
+
+export const WEEKDAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+
 export const nutritionApi = {
   getDailySummary: (date: string) => 
     api.get<DailyNutritionResponse>('/api/nutrition/daily', { params: { date } }),
@@ -104,4 +165,27 @@ export const nutritionApi = {
 
   logQuickMeal: (qmId: number, data: { date: string }) =>
     api.post<Meal>(`/api/quick-meals/${qmId}/log`, data),
+
+  // ── Weekly Plan ────────────────────────────────────────────────────────────
+
+  getWeeklyPlan: () =>
+    api.get<WeeklyPlanResponse>('/api/nutrition/weekly-plan'),
+
+  upsertWeeklyPlanOption: (data: {
+    weekday: number;
+    slot_key: string;
+    option_key: string;
+    quick_meal_id: number;
+  }) => api.put<WeeklyPlanOption>('/api/nutrition/weekly-plan/options', data),
+
+  deleteWeeklyPlanOption: (optionId: number) =>
+    api.delete(`/api/nutrition/weekly-plan/options/${optionId}`),
+
+  // ── Weekly Analytics ───────────────────────────────────────────────────────
+
+  getWeeklyAnalytics: (startDate: string, endDate: string) =>
+    api.get<WeeklyAnalyticsResponse>('/api/nutrition/weekly-analytics', {
+      params: { start_date: startDate, end_date: endDate },
+    }),
 };
+

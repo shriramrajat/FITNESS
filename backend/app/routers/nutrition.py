@@ -9,6 +9,10 @@ Endpoints:
   Quick Meals       : POST/GET /api/quick-meals, GET/PUT/DELETE /api/quick-meals/{id}
   Quick Meal Items  : POST/GET /api/quick-meals/{id}/items, PUT/DELETE /api/quick-meal-items/{id}
   Quick Meal Log    : POST /api/quick-meals/{id}/log
+  Weekly Meal Plan  : GET /api/nutrition/weekly-plan
+                      PUT /api/nutrition/weekly-plan/options
+                      DELETE /api/nutrition/weekly-plan/options/{id}
+  Weekly Analytics  : GET /api/nutrition/weekly-analytics
 """
 from decimal import Decimal
 from typing import List, Optional
@@ -18,7 +22,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.database import get_db
-from app.models.nutrition import Food, Meal, MealItem, QuickMeal, QuickMealItem
+from app.models.nutrition import Food, Meal, MealItem, QuickMeal, QuickMealItem, WeeklyMealPlanOption
 from app.models.profile import Profile
 from app.schemas.nutrition import (
     DailyNutritionResponse,
@@ -40,6 +44,19 @@ from app.schemas.nutrition import (
     QuickMealLogRequest,
     QuickMealResponse,
     QuickMealUpdate,
+    WeeklyPlanOptionUpsert,
+    WeeklyPlanOptionResponse,
+    WeeklyPlanResponse,
+    WeeklyPlanDaySummary,
+    WeeklyPlanDaySlot,
+    VALID_SLOTS,
+    VALID_OPTIONS,
+    SLOT_TO_MEAL_TYPE,
+    RecipeMultiplierRequest,
+    RecipeMultiplierResponse,
+    ScaledItem,
+    LogDailyPlanRequest,
+    LogDailyPlanResponse,
 )
 import datetime
 
@@ -658,3 +675,379 @@ def log_quick_meal(qm_id: int, payload: QuickMealLogRequest, db: Session = Depen
         .options(selectinload(Meal.items).joinedload(MealItem.food))
     ).scalar_one()
     return _build_meal_response(meal)
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# WEEKLY MEAL PLAN endpoints
+# ─────────────────────────────────────────────────────────────────────────────
+
+_WEEKDAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+
+
+def _build_weekly_option_response(opt: WeeklyMealPlanOption) -> WeeklyPlanOptionResponse:
+    """Construct WeeklyPlanOptionResponse DTO."""
+    return WeeklyPlanOptionResponse(
+        id=opt.id,
+        weekday=opt.weekday,
+        slot_key=opt.slot_key,
+        option_key=opt.option_key,
+        quick_meal_id=opt.quick_meal_id,
+        quick_meal=_build_qm_response(opt.quick_meal) if opt.quick_meal else None,
+        created_at=opt.created_at,
+        updated_at=opt.updated_at,
+    )
+
+
+@router.get("/nutrition/weekly-plan", response_model=WeeklyPlanResponse)
+def get_weekly_plan(db: Session = Depends(get_db)):
+    """
+    Return the complete 7-day meal plan schedule.
+    Each day has 3 slots (main_meal_1, short_meal, dinner),
+    each slot has up to 3 options (A, B, C).
+    Slots/options with no assignment are returned as null.
+    """
+    opts = db.execute(
+        select(WeeklyMealPlanOption)
+        .options(
+            joinedload(WeeklyMealPlanOption.quick_meal)
+            .selectinload(QuickMeal.items)
+            .joinedload(QuickMealItem.food)
+        )
+        .order_by(WeeklyMealPlanOption.weekday, WeeklyMealPlanOption.slot_key, WeeklyMealPlanOption.option_key)
+    ).scalars().all()
+
+    # Index by (weekday, slot_key, option_key)
+    opt_map: dict = {
+        (o.weekday, o.slot_key, o.option_key): o for o in opts
+    }
+
+    days = []
+    for day in range(7):
+        slots = []
+        for slot in ["main_meal_1", "short_meal", "dinner"]:
+            options_dict = {}
+            for option in ["A", "B", "C"]:
+                opt = opt_map.get((day, slot, option))
+                options_dict[option] = _build_weekly_option_response(opt) if opt else None
+            slots.append(WeeklyPlanDaySlot(
+                slot_key=slot,
+                meal_type=SLOT_TO_MEAL_TYPE[slot],
+                options=options_dict,
+            ))
+        days.append(WeeklyPlanDaySummary(
+            weekday=day,
+            weekday_name=_WEEKDAY_NAMES[day],
+            slots=slots,
+        ))
+
+    return WeeklyPlanResponse(days=days)
+
+
+@router.post("/nutrition/weekly-plan", response_model=WeeklyPlanOptionResponse)
+@router.put("/nutrition/weekly-plan/options", response_model=WeeklyPlanOptionResponse)
+def upsert_weekly_plan_option(payload: WeeklyPlanOptionUpsert, db: Session = Depends(get_db)):
+    """
+    Create or update a single weekday/slot/option assignment.
+    If the weekday+slot+option combination already exists, update the quick_meal_id.
+    """
+    if payload.slot_key not in VALID_SLOTS:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY,
+                            f"slot_key must be one of {sorted(VALID_SLOTS)}")
+    if payload.option_key not in VALID_OPTIONS:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY,
+                            f"option_key must be one of {sorted(VALID_OPTIONS)}")
+
+    # Validate the referenced quick meal exists
+    qm = db.execute(
+        select(QuickMeal).where(QuickMeal.id == payload.quick_meal_id)
+        .options(selectinload(QuickMeal.items).joinedload(QuickMealItem.food))
+    ).scalar_one_or_none()
+    if not qm:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Quick meal not found")
+
+    # Upsert: check if assignment already exists
+    existing = db.execute(
+        select(WeeklyMealPlanOption).where(
+            WeeklyMealPlanOption.weekday == payload.weekday,
+            WeeklyMealPlanOption.slot_key == payload.slot_key,
+            WeeklyMealPlanOption.option_key == payload.option_key,
+        )
+    ).scalar_one_or_none()
+
+    if existing:
+        existing.quick_meal_id = payload.quick_meal_id
+        db.commit()
+        opt = existing
+    else:
+        opt = WeeklyMealPlanOption(
+            weekday=payload.weekday,
+            slot_key=payload.slot_key,
+            option_key=payload.option_key,
+            quick_meal_id=payload.quick_meal_id,
+        )
+        db.add(opt)
+        db.commit()
+
+    # Re-fetch with quick_meal eagerly loaded
+    opt = db.execute(
+        select(WeeklyMealPlanOption).where(WeeklyMealPlanOption.id == opt.id)
+        .options(
+            joinedload(WeeklyMealPlanOption.quick_meal)
+            .selectinload(QuickMeal.items)
+            .joinedload(QuickMealItem.food)
+        )
+    ).scalar_one()
+    return _build_weekly_option_response(opt)
+
+
+@router.delete("/nutrition/weekly-plan/options/{option_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_weekly_plan_option(option_id: int, db: Session = Depends(get_db)):
+    """
+    Remove a weekday/slot/option assignment without deleting the quick meal.
+    The quick meal template itself is NOT deleted.
+    """
+    opt = db.get(WeeklyMealPlanOption, option_id)
+    if not opt:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Weekly plan option not found")
+    db.delete(opt)
+    db.commit()
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# WEEKLY ANALYTICS endpoint
+# ─────────────────────────────────────────────────────────────────────────────
+
+@router.get("/nutrition/weekly-analytics")
+def get_weekly_analytics(
+    start_date: datetime.date = Query(..., description="Start of period (YYYY-MM-DD)"),
+    end_date: datetime.date = Query(..., description="End of period (YYYY-MM-DD)"),
+    db: Session = Depends(get_db),
+):
+    """
+    Weekly nutrition summary for a date range.
+    Returns per-day calorie/protein totals, days with data, and target adherence.
+    Distinguishes missing data from zero consumption.
+    """
+    if end_date < start_date:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "end_date must be >= start_date")
+
+    # Fetch profile targets
+    profile = db.get(Profile, 1)
+    cal_target = profile.daily_calorie_target if profile else None
+    prot_target = profile.daily_protein_target_g if profile else None
+
+    zero = Decimal("0")
+
+    # Aggregate per day
+    rows = db.execute(
+        select(
+            Meal.date,
+            func.sum(MealItem.snapshot_calories).label("calories"),
+            func.sum(MealItem.snapshot_protein_g).label("protein_g"),
+            func.sum(MealItem.snapshot_carbs_g).label("carbs_g"),
+            func.sum(MealItem.snapshot_fat_g).label("fat_g"),
+        )
+        .join(MealItem, MealItem.meal_id == Meal.id)
+        .where(Meal.date >= start_date)
+        .where(Meal.date <= end_date)
+        .group_by(Meal.date)
+        .order_by(Meal.date)
+    ).all()
+
+    # Build per-day data
+    day_data = {}
+    for row in rows:
+        date_key = row.date if isinstance(row.date, datetime.date) else row.date.date()
+        cals = float(row.calories or zero)
+        prot = float(row.protein_g or zero)
+        day_data[str(date_key)] = {
+            "date": str(date_key),
+            "calories": cals,
+            "protein_g": prot,
+            "carbs_g": float(row.carbs_g or zero),
+            "fat_g": float(row.fat_g or zero),
+            "has_data": True,
+            "meets_calorie_target": (cals >= cal_target) if cal_target else None,
+            "meets_protein_target": (prot >= prot_target) if prot_target else None,
+        }
+
+    days_with_data = len(day_data)
+    if days_with_data > 0:
+        all_cals = [d["calories"] for d in day_data.values()]
+        all_prot = [d["protein_g"] for d in day_data.values()]
+        avg_calories = round(sum(all_cals) / days_with_data, 1)
+        avg_protein = round(sum(all_prot) / days_with_data, 1)
+        days_meeting_cal = sum(1 for d in day_data.values() if d["meets_calorie_target"]) if cal_target else None
+        days_meeting_prot = sum(1 for d in day_data.values() if d["meets_protein_target"]) if prot_target else None
+    else:
+        avg_calories = None
+        avg_protein = None
+        days_meeting_cal = None
+        days_meeting_prot = None
+
+    return {
+        "start_date": str(start_date),
+        "end_date": str(end_date),
+        "calorie_target": cal_target,
+        "protein_target_g": prot_target,
+        "days_with_data": days_with_data,
+        "avg_calories": avg_calories,
+        "avg_protein_g": avg_protein,
+        "days_meeting_calorie_target": days_meeting_cal,
+        "days_meeting_protein_target": days_meeting_prot,
+        "daily_breakdown": list(day_data.values()),
+    }
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# RECIPE MULTIPLIER & FAST DAILY PLAN LOGGER
+# ─────────────────────────────────────────────────────────────────────────────
+
+@router.post("/nutrition/recipe-multiplier", response_model=RecipeMultiplierResponse)
+def calculate_recipe_multiplier(payload: RecipeMultiplierRequest, db: Session = Depends(get_db)):
+    """
+    Scale a saved QuickMeal template by a multiplier (e.g. 1.5x) and calculate
+    per-serving totals for meal prep batch scaling.
+    """
+    qm = db.execute(
+        select(QuickMeal).where(QuickMeal.id == payload.quick_meal_id)
+        .options(selectinload(QuickMeal.items).joinedload(QuickMealItem.food))
+    ).scalar_one_or_none()
+    if not qm:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Quick meal not found")
+
+    mult = Decimal(str(payload.multiplier))
+    servings = Decimal(str(payload.target_servings))
+
+    scaled_items = []
+    tot_cal = Decimal("0")
+    tot_prot = Decimal("0")
+    tot_carb = Decimal("0")
+    tot_fat = Decimal("0")
+    tot_fib = Decimal("0")
+
+    for item in qm.items:
+        if not item.food or item.food.is_archived:
+            continue
+        orig_q = item.quantity_g
+        scaled_q = round(orig_q * mult, 2)
+        snaps = _calc_snapshot(item.food, scaled_q)
+
+        tot_cal += snaps["snapshot_calories"]
+        tot_prot += snaps["snapshot_protein_g"]
+        tot_carb += snaps["snapshot_carbs_g"]
+        tot_fat += snaps["snapshot_fat_g"]
+        tot_fib += snaps["snapshot_fiber_g"]
+
+        scaled_items.append(ScaledItem(
+            food_id=item.food_id,
+            food_name=item.food.name,
+            original_quantity_g=orig_q,
+            scaled_quantity_g=scaled_q,
+            scaled_calories=snaps["snapshot_calories"],
+            scaled_protein_g=snaps["snapshot_protein_g"],
+            scaled_carbs_g=snaps["snapshot_carbs_g"],
+            scaled_fat_g=snaps["snapshot_fat_g"],
+            scaled_fiber_g=snaps["snapshot_fiber_g"],
+        ))
+
+    scaled_totals = MealTotals(
+        calories=tot_cal,
+        protein_g=tot_prot,
+        carbs_g=tot_carb,
+        fat_g=tot_fat,
+        fiber_g=tot_fib,
+    )
+
+    per_serving = MealTotals(
+        calories=round(tot_cal / servings, 2),
+        protein_g=round(tot_prot / servings, 2),
+        carbs_g=round(tot_carb / servings, 2),
+        fat_g=round(tot_fat / servings, 2),
+        fiber_g=round(tot_fib / servings, 2),
+    )
+
+    return RecipeMultiplierResponse(
+        quick_meal_id=qm.id,
+        quick_meal_name=qm.name,
+        multiplier=payload.multiplier,
+        target_servings=payload.target_servings,
+        scaled_items=scaled_items,
+        scaled_totals=scaled_totals,
+        per_serving_totals=per_serving,
+    )
+
+
+@router.post("/nutrition/log-daily-plan", response_model=LogDailyPlanResponse)
+def log_daily_plan(payload: LogDailyPlanRequest, db: Session = Depends(get_db)):
+    """
+    Log all selected meal plan options for a given date into real logged Meals & MealItems.
+    """
+    target_date = payload.date
+    weekday = target_date.weekday()  # Mon=0 ... Sun=6
+
+    logged_meals = []
+
+    for slot_key, option_key in payload.selections.items():
+        if slot_key not in VALID_SLOTS or option_key not in VALID_OPTIONS:
+            continue
+
+        # Look up option assignment for this weekday
+        opt = db.execute(
+            select(WeeklyMealPlanOption).where(
+                WeeklyMealPlanOption.weekday == weekday,
+                WeeklyMealPlanOption.slot_key == slot_key,
+                WeeklyMealPlanOption.option_key == option_key,
+            )
+            .options(
+                joinedload(WeeklyMealPlanOption.quick_meal)
+                .selectinload(QuickMeal.items)
+                .joinedload(QuickMealItem.food)
+            )
+        ).scalar_one_or_none()
+
+        if not opt or not opt.quick_meal or not opt.quick_meal.items:
+            continue
+
+        qm = opt.quick_meal
+        meal_type = SLOT_TO_MEAL_TYPE.get(slot_key, qm.meal_type)
+
+        # Create Meal
+        meal = Meal(
+            date=target_date,
+            meal_type=meal_type,
+            name=qm.name,
+        )
+        db.add(meal)
+        db.flush()
+
+        # Create MealItems
+        for qmi in qm.items:
+            if not qmi.food or qmi.food.is_archived:
+                continue
+            snaps = _calc_snapshot(qmi.food, qmi.quantity_g)
+            item = MealItem(
+                meal_id=meal.id,
+                food_id=qmi.food_id,
+                quantity_g=qmi.quantity_g,
+                **snaps,
+            )
+            db.add(item)
+
+        db.commit()
+
+        # Fetch created meal
+        full_meal = db.execute(
+            select(Meal).where(Meal.id == meal.id)
+            .options(selectinload(Meal.items).joinedload(MealItem.food))
+        ).scalar_one()
+
+        logged_meals.append(_build_meal_response(full_meal))
+
+    return LogDailyPlanResponse(
+        date=target_date,
+        logged_meals_count=len(logged_meals),
+        logged_meals=logged_meals,
+    )
+
+

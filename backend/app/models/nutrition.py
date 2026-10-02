@@ -4,9 +4,10 @@ Nutrition models.
 Tables:
   food
   meal
-  meal_item       (contains macro snapshots - historical integrity)
+  meal_item              (contains macro snapshots - historical integrity)
   quick_meal
   quick_meal_item
+  weekly_meal_plan_option (links weekday+slot+option to a quick_meal template)
 """
 import datetime
 from decimal import Decimal
@@ -21,6 +22,7 @@ from sqlalchemy import (
     Index,
     Integer,
     Numeric,
+    SmallInteger,
     String,
     Text,
     UniqueConstraint,
@@ -208,8 +210,77 @@ class QuickMealItem(Base):
     )
     quantity_g: Mapped[Decimal] = mapped_column(Numeric(7, 2), nullable=False)
 
+
     quick_meal: Mapped["QuickMeal"] = relationship("QuickMeal", back_populates="items")
     food: Mapped["Food"] = relationship("Food", back_populates="quick_meal_items")
 
     def __repr__(self) -> str:
         return f"<QuickMealItem qm={self.quick_meal_id} food={self.food_id}>"
+
+
+class WeeklyMealPlanOption(Base):
+    """
+    Persistent weekly meal schedule.
+
+    Maps a weekday × slot × option triple to a saved meal template (QuickMeal).
+    One row = "On Monday, slot main_meal_1, option A → use quick_meal #42".
+
+    Slot keys:
+      main_meal_1  → maps to meal_type 'lunch'
+      short_meal   → maps to meal_type 'snack'
+      dinner       → maps to meal_type 'dinner'
+
+    Option keys: A, B, C (user's choice for the day).
+
+    quick_meal_id is nullable (SET NULL) so if a saved meal is deleted,
+    the schedule row stays but marks the slot as unconfigured rather than
+    causing a FK violation.
+    """
+
+    __tablename__ = "weekly_meal_plan_option"
+
+    __table_args__ = (
+        UniqueConstraint(
+            "weekday", "slot_key", "option_key",
+            name="uq_weekly_plan_weekday_slot_option",
+        ),
+        CheckConstraint("weekday BETWEEN 0 AND 6", name="ck_weekly_plan_weekday"),
+        CheckConstraint(
+            "slot_key IN ('main_meal_1', 'short_meal', 'dinner')",
+            name="ck_weekly_plan_slot_key",
+        ),
+        CheckConstraint(
+            "option_key IN ('A', 'B', 'C')",
+            name="ck_weekly_plan_option_key",
+        ),
+        Index("ix_weekly_plan_weekday", "weekday"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    # 0 = Monday … 6 = Sunday
+    weekday: Mapped[int] = mapped_column(SmallInteger, nullable=False)
+    # 'main_meal_1' | 'short_meal' | 'dinner'
+    slot_key: Mapped[str] = mapped_column(String(20), nullable=False)
+    # 'A' | 'B' | 'C'
+    option_key: Mapped[str] = mapped_column(String(1), nullable=False)
+    # SET NULL if quick meal deleted — row stays, slot becomes unconfigured
+    quick_meal_id: Mapped[int | None] = mapped_column(
+        Integer,
+        ForeignKey("quick_meal.id", ondelete="SET NULL", name="fk_weekly_plan_quick_meal"),
+        nullable=True,
+    )
+    created_at: Mapped[datetime.datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    updated_at: Mapped[datetime.datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now()
+    )
+
+    quick_meal: Mapped["QuickMeal | None"] = relationship("QuickMeal")
+
+    def __repr__(self) -> str:
+        return (
+            f"<WeeklyMealPlanOption day={self.weekday} slot={self.slot_key!r} "
+            f"opt={self.option_key!r} qm={self.quick_meal_id}>"
+        )
+
