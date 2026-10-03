@@ -6,6 +6,8 @@ import { progressApi, WeightTrendDay, StrengthProgressRecord, GoalProgressRespon
 import { weightApi, DailyWeightHistoryResponse } from "@/lib/api/weight"
 import { workoutApi, Exercise } from "@/lib/api/workout"
 import { getLocalDateString } from "@/lib/date"
+import { profileApi } from "@/lib/api/profile"
+import { getErrorMessage } from "@/lib/api/client"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
 import {
@@ -27,16 +29,21 @@ const PERIODS: { label: string; days: PeriodDays }[] = [
   { label: "90D", days: 90 },
 ]
 
-function formatKg(val: number | null | undefined): string {
+function formatWeight(val: number | null | undefined, unit: string = "metric"): string {
   if (val == null) return "—"
-  return `${Number(val).toFixed(1)} kg`
+  const isImperial = unit === "imperial"
+  const numericVal = isImperial ? Number(val) * 2.20462 : Number(val)
+  const unitLabel = isImperial ? "lbs" : "kg"
+  return `${numericVal.toFixed(1)} ${unitLabel}`
 }
 
-function formatChangeKg(val: number | null | undefined): string {
+function formatWeightChange(val: number | null | undefined, unit: string = "metric"): string {
   if (val == null) return "—"
-  const n = Number(val)
+  const isImperial = unit === "imperial"
+  const n = isImperial ? Number(val) * 2.20462 : Number(val)
   const sign = n > 0 ? "+" : ""
-  return `${sign}${n.toFixed(1)} kg`
+  const unitLabel = isImperial ? "lbs" : "kg"
+  return `${sign}${n.toFixed(1)} ${unitLabel}`
 }
 
 function formatPercent(val: number | null | undefined): string {
@@ -71,6 +78,7 @@ export default function ProgressPage() {
   const [days, setDays] = React.useState<PeriodDays>(30)
   const [loading, setLoading] = React.useState(true)
   const [error, setError] = React.useState<string | null>(null)
+  const [displayUnit, setDisplayUnit] = React.useState<string>("metric")
 
   // Data states
   const [goal, setGoal] = React.useState<GoalProgressResponse | null>(null)
@@ -90,23 +98,27 @@ export default function ProgressPage() {
       startDate.setDate(startDate.getDate() - days)
       const startDateStr = getLocalDateString(startDate)
 
-      const [goalRes, changeRes, trendRes, historyRes, strengthRes, exercisesRes] = await Promise.all([
+      const [goalRes, changeRes, trendRes, historyRes, strengthRes, exercisesRes, profRes] = await Promise.all([
         progressApi.getGoalProgress(),
         progressApi.getWeightChange(startDateStr, todayStr),
         progressApi.getWeightTrend(),
-        weightApi.getWeightHistory(startDateStr, todayStr).then(res => (res ? [...res].reverse() : [])).catch(() => []),
+        weightApi.getWeightHistory(startDateStr, todayStr).then(res => (res ? [...res].reverse() : [])),
         progressApi.getStrengthProgress(undefined, startDateStr, todayStr),
-        workoutApi.getExercises().catch(() => []),
+        workoutApi.getExercises(),
+        profileApi.getProfile().catch(() => null),
       ])
 
       setGoal(goalRes)
       setChange(changeRes)
       setTrend(trendRes.trend || [])
-      setHistory(historyRes)
+      setHistory(historyRes || [])
       setPrs(strengthRes.records || [])
-      setExercises(exercisesRes)
+      setExercises(exercisesRes || [])
+      if (profRes && profRes.display_unit) {
+        setDisplayUnit(profRes.display_unit)
+      }
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Couldn't connect to Fitness OS.")
+      setError(getErrorMessage(err, "Couldn't connect to Fitness OS."))
     } finally {
       setLoading(false)
     }
@@ -230,21 +242,21 @@ export default function ProgressPage() {
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6">
         <StatCard
           label="CURRENT"
-          value={formatKg(currentWeight)}
+          value={formatWeight(currentWeight, displayUnit)}
         />
         <StatCard
           label="START"
-          value={formatKg(startingWeight)}
+          value={formatWeight(startingWeight, displayUnit)}
         />
         <StatCard
           label="CHANGE"
-          value={formatChangeKg(changeKg)}
+          value={formatWeightChange(changeKg, displayUnit)}
           sub={changePct != null ? formatPercent(changePct) : undefined}
           subColor={changePct != null && changePct < 0 ? "text-emerald-400" : changePct != null && changePct > 0 ? "text-rose-400" : "text-neutral-400"}
         />
         <StatCard
           label="TARGET"
-          value={targetWeight != null ? formatKg(targetWeight) : "Not set"}
+          value={targetWeight != null ? formatWeight(targetWeight, displayUnit) : "Not set"}
           sub={targetWeight == null ? "Set in Settings" : undefined}
         />
       </div>
@@ -331,15 +343,15 @@ export default function ProgressPage() {
             <div className="grid grid-cols-3 gap-3 text-center">
               <div className="p-3 rounded-lg bg-neutral-900/40 border border-neutral-800">
                 <span className="text-[11px] text-neutral-500 uppercase font-medium block">7-Day Avg</span>
-                <span className="text-base sm:text-lg font-bold text-white mt-0.5 block">{formatKg(latestTrendDay.rolling_average_7d)}</span>
+                <span className="text-base sm:text-lg font-bold text-white mt-0.5 block">{formatWeight(latestTrendDay.rolling_average_7d, displayUnit)}</span>
               </div>
               <div className="p-3 rounded-lg bg-neutral-900/40 border border-neutral-800">
                 <span className="text-[11px] text-neutral-500 uppercase font-medium block">14-Day Avg</span>
-                <span className="text-base sm:text-lg font-bold text-white mt-0.5 block">{formatKg(latestTrendDay.rolling_average_14d)}</span>
+                <span className="text-base sm:text-lg font-bold text-white mt-0.5 block">{formatWeight(latestTrendDay.rolling_average_14d, displayUnit)}</span>
               </div>
               <div className="p-3 rounded-lg bg-neutral-900/40 border border-neutral-800">
                 <span className="text-[11px] text-neutral-500 uppercase font-medium block">30-Day Avg</span>
-                <span className="text-base sm:text-lg font-bold text-white mt-0.5 block">{formatKg(latestTrendDay.rolling_average_30d)}</span>
+                <span className="text-base sm:text-lg font-bold text-white mt-0.5 block">{formatWeight(latestTrendDay.rolling_average_30d, displayUnit)}</span>
               </div>
             </div>
           </CardContent>
@@ -355,9 +367,9 @@ export default function ProgressPage() {
           {targetWeight != null ? (
             <div className="space-y-5">
               <div className="flex items-center justify-between text-sm">
-                <span className="text-neutral-400 font-medium">Starting: {formatKg(startingWeight)}</span>
-                <span className="text-yellow-400 font-semibold">Current: {formatKg(currentWeight)}</span>
-                <span className="text-neutral-400 font-medium">Target: {formatKg(targetWeight)}</span>
+                <span className="text-neutral-400 font-medium">Starting: {formatWeight(startingWeight, displayUnit)}</span>
+                <span className="text-yellow-400 font-semibold">Current: {formatWeight(currentWeight, displayUnit)}</span>
+                <span className="text-neutral-400 font-medium">Target: {formatWeight(targetWeight, displayUnit)}</span>
               </div>
               
               {/* Progress visual bar */}
@@ -419,7 +431,7 @@ export default function ProgressPage() {
                   {history.slice(0, 15).map((row) => (
                     <tr key={row.date} className="hover:bg-neutral-800/30 transition-colors">
                       <td className="py-3 px-4 text-neutral-300 font-medium">{formatDisplayDate(row.date)}</td>
-                      <td className="py-3 px-4 text-right font-bold text-white">{formatKg(row.weight_kg)}</td>
+                      <td className="py-3 px-4 text-right font-bold text-white">{formatWeight(row.weight_kg, displayUnit)}</td>
                     </tr>
                   ))}
                 </tbody>

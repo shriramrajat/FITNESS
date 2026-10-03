@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import { nutritionApi, Food } from "@/lib/api/nutrition"
+import { getErrorMessage } from "@/lib/api/client"
 import { Modal } from "@/components/ui/modal"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -117,8 +118,8 @@ export function FoodManagerModal({
       onFoodsUpdated()
       setIsCreating(false)
       setEditingFood(null)
-    } catch (err: any) {
-      setError(err?.response?.data?.detail || "Failed to save food details.")
+    } catch (err: unknown) {
+      setError(getErrorMessage(err, "Failed to save food details."))
     } finally {
       setLoading(false)
     }
@@ -134,8 +135,8 @@ export function FoodManagerModal({
       await nutritionApi.deleteFood(food.id)
       setSuccess(`Removed "${food.name}" from library.`)
       onFoodsUpdated()
-    } catch (err: any) {
-      setError(err?.response?.data?.detail || `Cannot delete food "${food.name}".`)
+    } catch (err: unknown) {
+      setError(getErrorMessage(err, `Cannot delete food "${food.name}".`))
     } finally {
       setDeletingId(null)
     }

@@ -51,3 +51,9 @@ export function formatDisplayDate(dateString: string): string {
   const day = d.getDate();
   return `${weekday}, ${month} ${day}`;
 }
+
+export function getNowLocalIso(): string {
+  const d = new Date();
+  const tzOffset = d.getTimezoneOffset() * 60000;
+  return new Date(d.getTime() - tzOffset).toISOString().slice(0, 19);
+}

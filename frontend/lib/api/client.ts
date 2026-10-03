@@ -102,3 +102,24 @@ export const api = {
   delete: <T>(endpoint: string, options?: RequestOptions) =>
     request<T>(endpoint, { ...options, method: 'DELETE' }),
 };
+
+export function getErrorMessage(err: unknown, fallbackMessage = 'An unexpected error occurred'): string {
+  if (err instanceof ApiError) {
+    return err.message;
+  }
+  if (err && typeof err === 'object') {
+    const anyErr = err as any;
+    if (typeof anyErr.response?.data?.detail === 'string') {
+      return anyErr.response.data.detail;
+    }
+    if (Array.isArray(anyErr.response?.data?.detail)) {
+      return anyErr.response.data.detail
+        .map((e: any) => `${e.loc?.join('.') || 'field'}: ${e.msg}`)
+        .join(', ');
+    }
+    if (typeof anyErr.message === 'string') {
+      return anyErr.message;
+    }
+  }
+  return fallbackMessage;
+}

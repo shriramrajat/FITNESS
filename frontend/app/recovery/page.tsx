@@ -12,6 +12,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { ProgressBar } from "@/components/ui/progress"
 import { Skeleton } from "@/components/ui/skeleton"
 import { formatDisplayDate, getLocalDateString, addDays } from "@/lib/date"
+import { getErrorMessage } from "@/lib/api/client"
 
 // Compact rating selector component
 function RatingSelector({
@@ -151,7 +152,7 @@ export default function RecoveryPage() {
         setHistory(historyRes.value)
       }
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Failed to load recovery data.")
+      setError(getErrorMessage(err, "Failed to load recovery data."))
     } finally {
       setPageLoading(false)
     }
@@ -204,7 +205,7 @@ export default function RecoveryPage() {
       // Reload daily data to ensure state consistency
       await loadDailyData(date)
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Failed to save recovery record.")
+      setError(getErrorMessage(err, "Failed to save recovery record."))
     } finally {
       setRecoverySubmitting(false)
     }
@@ -229,7 +230,7 @@ export default function RecoveryPage() {
       setWaterDaily(updatedDaily)
       setWaterLogs(updatedLogs)
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Failed to log water.")
+      setError(getErrorMessage(err, "Failed to log water."))
     } finally {
       setWaterSubmitting(false)
     }
@@ -250,6 +251,7 @@ export default function RecoveryPage() {
   // Delete Water Log Entry
   const handleDeleteWater = async (id: number) => {
     if (deletingWaterId) return
+    if (!window.confirm("Are you sure you want to delete this water intake entry?")) return
     setDeletingWaterId(id)
     setError(null)
     try {
@@ -261,7 +263,7 @@ export default function RecoveryPage() {
       setWaterDaily(updatedDaily)
       setWaterLogs(updatedLogs)
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Failed to delete water log.")
+      setError(getErrorMessage(err, "Failed to delete water log."))
     } finally {
       setDeletingWaterId(null)
     }

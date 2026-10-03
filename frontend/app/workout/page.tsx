@@ -11,7 +11,8 @@ import {
   WorkoutPlanExercise,
   WorkoutTemplate,
 } from "@/lib/api/workout"
-import { getLocalDateString } from "@/lib/date"
+import { getLocalDateString, getNowLocalIso } from "@/lib/date"
+import { getErrorMessage } from "@/lib/api/client"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -226,7 +227,7 @@ function WorkoutContent() {
 
       setError(null)
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Failed to load workout data.")
+      setError(getErrorMessage(err, "Failed to load workout data."))
     } finally {
       setLoading(false)
     }
@@ -333,7 +334,7 @@ function WorkoutContent() {
     setError(null)
     setSubmitting(true)
     try {
-      const nowIso = new Date().toISOString()
+      const nowIso = getNowLocalIso()
       const s = await workoutApi.startSession({
         date,
         plan_id: planId,
@@ -460,7 +461,7 @@ function WorkoutContent() {
     setError(null)
     setSubmitting(true)
     try {
-      const nowIso = new Date().toISOString()
+      const nowIso = getNowLocalIso()
       const finished = await workoutApi.finishSession(activeSession.id, { ended_at: nowIso })
 
       if (typeof window !== "undefined") {
@@ -496,7 +497,7 @@ function WorkoutContent() {
       setTemplateItemIndex(0)
       setSessions(prev => prev.map(s => s.id === finished.id ? finished : s))
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Failed to finish workout session.")
+      setError(getErrorMessage(err, "Failed to finish workout session."))
     } finally {
       setSubmitting(false)
     }
@@ -576,6 +577,7 @@ function WorkoutContent() {
 
   const handleDeleteSet = async (setId: number) => {
     if (submitting) return
+    if (!window.confirm("Are you sure you want to delete this workout set?")) return
     setError(null)
     setSubmitting(true)
 
@@ -583,7 +585,7 @@ function WorkoutContent() {
       await workoutApi.deleteWorkoutSet(setId)
       setSessionSets(prev => prev.filter(s => s.id !== setId))
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Failed to delete set.")
+      setError(getErrorMessage(err, "Failed to delete set."))
     } finally {
       setSubmitting(false)
     }
