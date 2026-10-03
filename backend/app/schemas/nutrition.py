@@ -297,7 +297,7 @@ class ScaledItem(BaseModel):
     scaled_protein_g: Decimal
     scaled_carbs_g: Decimal
     scaled_fat_g: Decimal
-    scaled_fiber_g: Decimal
+    scaled_fiber_g: Optional[Decimal] = Decimal("0")
 
 
 class RecipeMultiplierResponse(BaseModel):

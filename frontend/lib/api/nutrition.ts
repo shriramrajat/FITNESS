@@ -191,6 +191,24 @@ export const nutritionApi = {
   getQuickMeals: () =>
     api.get<QuickMeal[]>('/api/quick-meals'),
 
+  createQuickMeal: (data: { name: string; meal_type: string }) =>
+    api.post<QuickMeal>('/api/quick-meals', data),
+
+  updateQuickMeal: (qmId: number, data: { name?: string; meal_type?: string }) =>
+    api.put<QuickMeal>(`/api/quick-meals/${qmId}`, data),
+
+  deleteQuickMeal: (qmId: number) =>
+    api.delete(`/api/quick-meals/${qmId}`),
+
+  addQuickMealItem: (qmId: number, data: { food_id: number; quantity_g: number }) =>
+    api.post<QuickMealItem>(`/api/quick-meals/${qmId}/items`, data),
+
+  updateQuickMealItem: (itemId: number, data: { quantity_g: number }) =>
+    api.put<QuickMealItem>(`/api/quick-meal-items/${itemId}`, data),
+
+  deleteQuickMealItem: (itemId: number) =>
+    api.delete(`/api/quick-meal-items/${itemId}`),
+
   logQuickMeal: (qmId: number, data: { date: string }) =>
     api.post<Meal>(`/api/quick-meals/${qmId}/log`, data),
 

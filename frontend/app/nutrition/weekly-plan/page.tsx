@@ -4,6 +4,7 @@ import * as React from "react"
 import Link from "next/link"
 import {
   nutritionApi,
+  Food,
   WeeklyPlanResponse,
   WeeklyPlanDaySummary,
   WeeklyPlanDaySlot,
@@ -18,6 +19,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Modal } from "@/components/ui/modal"
+import { MealTemplateModal } from "@/components/nutrition/MealTemplateModal"
 import {
   CalendarDays,
   Utensils,
@@ -34,6 +36,8 @@ import {
   Info,
   ChevronRight,
   RefreshCcw,
+  BookOpen,
+  Layers,
 } from "lucide-react"
 
 const TODAY_IDX = new Date().getDay() === 0 ? 6 : new Date().getDay() - 1 // ISO mon=0
@@ -56,6 +60,7 @@ type OptKey = "A" | "B" | "C"
 export default function WeeklyPlanPage() {
   const [plan, setPlan] = React.useState<WeeklyPlanResponse | null>(null)
   const [quickMeals, setQuickMeals] = React.useState<QuickMeal[]>([])
+  const [foods, setFoods] = React.useState<Food[]>([])
   const [loading, setLoading] = React.useState(true)
   const [error, setError] = React.useState<string | null>(null)
   const [submitting, setSubmitting] = React.useState(false)
@@ -76,6 +81,10 @@ export default function WeeklyPlanPage() {
   } | null>(null)
   const [selectedQmId, setSelectedQmId] = React.useState<number | "">("")
 
+  // Meal Template Builder Modal State
+  const [templateModalOpen, setTemplateModalOpen] = React.useState(false)
+  const [editingQuickMeal, setEditingQuickMeal] = React.useState<QuickMeal | null>(null)
+
   // Meal Preview & Recipe Multiplier Modal
   const [previewQm, setPreviewQm] = React.useState<QuickMeal | null>(null)
   const [multiplier, setMultiplier] = React.useState<number>(1.0)
@@ -89,12 +98,14 @@ export default function WeeklyPlanPage() {
 
   const loadData = React.useCallback(async () => {
     try {
-      const [p, qm] = await Promise.all([
+      const [p, qm, fList] = await Promise.all([
         nutritionApi.getWeeklyPlan(),
         nutritionApi.getQuickMeals(),
+        nutritionApi.getFoods(),
       ])
       setPlan(p)
       setQuickMeals(qm)
+      setFoods(fList)
       setError(null)
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Failed to load weekly plan.")
@@ -121,7 +132,7 @@ export default function WeeklyPlanPage() {
       })
       await loadData()
       setEditModal(null)
-      setSuccessMsg("Weekly plan option updated.")
+      setSuccessMsg("Weekly plan option assigned successfully!")
       setTimeout(() => setSuccessMsg(null), 3000)
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Failed to save option.")
@@ -137,7 +148,7 @@ export default function WeeklyPlanPage() {
     try {
       await nutritionApi.deleteWeeklyPlanOption(optionId)
       await loadData()
-      setSuccessMsg("Option removed.")
+      setSuccessMsg("Option assignment removed.")
       setTimeout(() => setSuccessMsg(null), 3000)
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Failed to remove option.")
@@ -261,6 +272,7 @@ export default function WeeklyPlanPage() {
   }
 
   const activeDay = plan?.days.find((d) => d.weekday === activeWeekday)
+  const activeSelectedTemplateObj = quickMeals.find((qm) => qm.id === Number(selectedQmId))
 
   return (
     <div className="space-y-6 animate-in fade-in duration-500 pb-16">
@@ -283,6 +295,18 @@ export default function WeeklyPlanPage() {
         </div>
 
         <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setEditingQuickMeal(null)
+              setTemplateModalOpen(true)
+            }}
+            className="text-xs border-emerald-700/80 text-emerald-400 hover:bg-emerald-950/60 font-semibold"
+          >
+            <Plus className="h-3.5 w-3.5 mr-1" /> Create Template
+          </Button>
+
           <Button
             variant="outline"
             size="sm"
@@ -322,6 +346,57 @@ export default function WeeklyPlanPage() {
           <span>{successMsg}</span>
         </div>
       )}
+
+      {/* PHASE 5: CONTEXTUAL WORKFLOW GUIDANCE BANNER */}
+      <Card className="border-neutral-800 bg-neutral-950/80 rounded-2xl">
+        <CardContent className="p-4 sm:p-5">
+          <div className="text-xs font-bold text-emerald-400 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+            <Info className="h-4 w-4 text-emerald-400" /> How Weekly Meal Planning Works
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs">
+            <div className="p-3 bg-neutral-900/80 border border-neutral-800 rounded-xl space-y-1">
+              <div className="font-bold text-white flex items-center gap-1.5">
+                <span className="w-5 h-5 rounded-full bg-emerald-950 text-emerald-400 border border-emerald-800 flex items-center justify-center text-[10px]">1</span>
+                <span>Create Templates</span>
+              </div>
+              <p className="text-[11px] text-neutral-400">
+                Combine foods (e.g. &quot;Rice, Dal &amp; Eggs&quot;) into reusable meal templates.
+              </p>
+            </div>
+
+            <div className="p-3 bg-neutral-900/80 border border-neutral-800 rounded-xl space-y-1">
+              <div className="font-bold text-white flex items-center gap-1.5">
+                <span className="w-5 h-5 rounded-full bg-blue-950 text-blue-400 border border-blue-800 flex items-center justify-center text-[10px]">2</span>
+                <span>Assign to A/B/C</span>
+              </div>
+              <p className="text-[11px] text-neutral-400">
+                Assign meal templates to Options A, B, or C for each meal slot across 7 days.
+              </p>
+            </div>
+
+            <div className="p-3 bg-neutral-900/80 border border-neutral-800 rounded-xl space-y-1">
+              <div className="font-bold text-white flex items-center gap-1.5">
+                <span className="w-5 h-5 rounded-full bg-violet-950 text-violet-400 border border-violet-800 flex items-center justify-center text-[10px]">3</span>
+                <span>Select for Day</span>
+              </div>
+              <p className="text-[11px] text-neutral-400">
+                Select Option A, B, or C for today or any day without altering saved defaults.
+              </p>
+            </div>
+
+            <div className="p-3 bg-neutral-900/80 border border-neutral-800 rounded-xl space-y-1">
+              <div className="font-bold text-white flex items-center gap-1.5">
+                <span className="w-5 h-5 rounded-full bg-amber-950 text-amber-400 border border-amber-800 flex items-center justify-center text-[10px]">4</span>
+                <span>Log When Eaten</span>
+              </div>
+              <p className="text-[11px] text-neutral-400">
+                Click &quot;Log Today&apos;s Selection&quot; to convert planned meals into real intake.
+              </p>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
 
       {/* DAY SELECTOR TABS */}
       <div className="grid grid-cols-7 gap-1.5 sm:gap-2 p-1.5 bg-neutral-950 border border-neutral-800 rounded-2xl">
@@ -488,7 +563,7 @@ export default function WeeklyPlanPage() {
 
                                   {/* INGREDIENTS SUMMARY */}
                                   <div className="text-[11px] text-neutral-400 mt-2 line-clamp-2">
-                                    {opt.quick_meal.items?.map((i) => i.food_name || "Ingredient").join(", ")}
+                                    {opt.quick_meal.items?.map((i) => `${i.food_name || "Food"} (${Math.round(i.quantity_g)}g)`).join(", ")}
                                   </div>
                                 </div>
                               ) : (
@@ -507,7 +582,7 @@ export default function WeeklyPlanPage() {
                                     onClick={() => opt.quick_meal && handleOpenPreview(opt.quick_meal)}
                                     className="h-7 text-xs text-neutral-300 hover:text-white hover:bg-black/30 p-0 px-2"
                                   >
-                                    <Scale className="h-3 w-3 mr-1" /> Recipe & Scale
+                                    <Scale className="h-3 w-3 mr-1" /> Recipe &amp; Scale
                                   </Button>
 
                                   <Button
@@ -558,6 +633,23 @@ export default function WeeklyPlanPage() {
         </div>
       )}
 
+      {/* MEAL TEMPLATE BUILDER MODAL */}
+      <MealTemplateModal
+        isOpen={templateModalOpen}
+        onClose={() => setTemplateModalOpen(false)}
+        foods={foods}
+        editingQuickMeal={editingQuickMeal}
+        onTemplateSaved={(savedQm) => {
+          loadData()
+          setSuccessMsg(`Meal template "${savedQm.name}" saved!`)
+          // If option assignment modal was open, auto select the newly saved template!
+          if (editModal) {
+            setSelectedQmId(savedQm.id)
+          }
+          setTimeout(() => setSuccessMsg(null), 3000)
+        }}
+      />
+
       {/* ========================================================================= */}
       {/* MODAL 1: ASSIGN/EDIT QUICK MEAL OPTION MODAL                             */}
       {/* ========================================================================= */}
@@ -567,10 +659,23 @@ export default function WeeklyPlanPage() {
         title={`ASSIGN OPTION ${editModal?.option_key} (${SLOT_LABELS[editModal?.slot_key || ""] || editModal?.slot_key})`}
       >
         <div className="space-y-4 py-2">
-          <p className="text-xs text-neutral-400">
-            Select a saved Quick Meal template to assign to Option {editModal?.option_key} for{" "}
-            {plan?.days.find((d) => d.weekday === editModal?.weekday)?.weekday_name}:
-          </p>
+          <div className="flex items-center justify-between">
+            <p className="text-xs text-neutral-400">
+              Select a saved Quick Meal template for Option {editModal?.option_key} ({plan?.days.find((d) => d.weekday === editModal?.weekday)?.weekday_name}):
+            </p>
+
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                setEditingQuickMeal(null)
+                setTemplateModalOpen(true)
+              }}
+              className="h-7 text-xs border-emerald-700 text-emerald-400 hover:bg-emerald-950 font-bold"
+            >
+              <Plus className="h-3 w-3 mr-1" /> Create New Template
+            </Button>
+          </div>
 
           <div>
             <label className="text-xs font-medium text-neutral-300 mb-1 block">Quick Meal Template</label>
@@ -587,6 +692,22 @@ export default function WeeklyPlanPage() {
               ))}
             </select>
           </div>
+
+          {/* TEMPLATE INGREDIENTS PREVIEW */}
+          {activeSelectedTemplateObj && (
+            <div className="p-3 bg-neutral-950 border border-neutral-800 rounded-xl space-y-2 text-xs font-mono">
+              <div className="flex items-center justify-between text-white font-bold">
+                <span>{activeSelectedTemplateObj.name}</span>
+                <span className="text-orange-400">
+                  {activeSelectedTemplateObj.totals?.calories ? Math.round(activeSelectedTemplateObj.totals.calories) : 0} kcal
+                </span>
+              </div>
+              <div className="text-[11px] text-neutral-400">
+                Ingredients:{" "}
+                {activeSelectedTemplateObj.items?.map((i) => `${i.food_name || "Food"} (${Math.round(i.quantity_g)}g)`).join(", ") || "None"}
+              </div>
+            </div>
+          )}
 
           <div className="pt-2 flex items-center justify-end gap-2">
             <Button variant="ghost" onClick={() => setEditModal(null)} className="text-xs">

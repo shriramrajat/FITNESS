@@ -20,6 +20,7 @@ import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Modal } from "@/components/ui/modal"
 import { ProgressBar } from "@/components/ui/progress"
+import { MealTemplateModal } from "@/components/nutrition/MealTemplateModal"
 import {
   Utensils,
   Plus,
@@ -36,6 +37,8 @@ import {
   CheckCircle2,
   Sparkles,
   RefreshCw,
+  Edit2,
+  Layers,
 } from "lucide-react"
 
 type ModalMode = "CHOICE" | "LOG_FOOD" | "LOG_MACROS" | "QUICK_MEAL" | null
@@ -49,7 +52,6 @@ const MEAL_TYPES = [
   { id: "post_workout", label: "Post-Workout", icon: "💪" },
 ]
 
-// Slot key mapping to meal_type
 const SLOT_MAP: Record<string, string> = {
   main_meal_1: "lunch",
   short_meal: "snack",
@@ -73,6 +75,11 @@ export default function NutritionPage() {
   // Modal State
   const [modalMode, setModalMode] = React.useState<ModalMode>(null)
   const [deletingItemId, setDeletingItemId] = React.useState<number | null>(null)
+  const [deletingQmId, setDeletingQmId] = React.useState<number | null>(null)
+
+  // Meal Template Builder Modal State
+  const [templateModalOpen, setTemplateModalOpen] = React.useState(false)
+  const [editingQuickMeal, setEditingQuickMeal] = React.useState<QuickMeal | null>(null)
 
   // Log Form State
   const [selectedMealType, setSelectedMealType] = React.useState<string>("breakfast")
@@ -96,7 +103,6 @@ export default function NutritionPage() {
   const loadData = React.useCallback(async () => {
     setLoading(true)
     try {
-      // Calculate 7-day window for analytics
       const endD = new Date(selectedDate)
       const startD = new Date(endD)
       startD.setDate(startD.getDate() - 6)
@@ -166,6 +172,7 @@ export default function NutritionPage() {
   const closeModal = () => {
     setModalMode(null)
     setDeletingItemId(null)
+    setDeletingQmId(null)
   }
 
   const getOrCreateMeal = async (mealType: string): Promise<Meal> => {
@@ -307,6 +314,23 @@ export default function NutritionPage() {
     }
   }
 
+  // Delete Quick Meal Template
+  const handleDeleteQuickMeal = async (qmId: number) => {
+    setError(null)
+    setSubmitting(true)
+    try {
+      await nutritionApi.deleteQuickMeal(qmId)
+      await loadData()
+      setDeletingQmId(null)
+      setSuccessMsg("Template deleted successfully.")
+      setTimeout(() => setSuccessMsg(null), 3000)
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Failed to delete meal template.")
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
   // Selected Food preview calculation
   const activeSelectedFood = foods.find((f) => f.id === Number(selectedFoodId))
 
@@ -433,6 +457,18 @@ export default function NutritionPage() {
               </Button>
             )}
           </div>
+
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setEditingQuickMeal(null)
+              setTemplateModalOpen(true)
+            }}
+            className="text-xs border-emerald-700/80 text-emerald-400 hover:bg-emerald-950/60 font-semibold"
+          >
+            <Plus className="h-3.5 w-3.5 mr-1" /> Create Template
+          </Button>
 
           <Button
             onClick={() => openLogModal("breakfast")}
@@ -585,6 +621,131 @@ export default function NutritionPage() {
         </CardContent>
       </Card>
 
+      {/* SAVED MEAL TEMPLATES MANAGER SECTION */}
+      <Card className="border-neutral-800 bg-neutral-900/60 rounded-2xl shadow-lg">
+        <CardHeader className="py-4 px-6 border-b border-neutral-800/80 flex flex-row items-center justify-between space-y-0">
+          <div className="flex items-center gap-2">
+            <Layers className="h-5 w-5 text-amber-400" />
+            <h2 className="text-base font-bold text-white">Saved Meal Templates</h2>
+            <span className="text-xs text-neutral-400 font-mono">({quickMeals.length})</span>
+          </div>
+
+          <Button
+            size="sm"
+            onClick={() => {
+              setEditingQuickMeal(null)
+              setTemplateModalOpen(true)
+            }}
+            className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs"
+          >
+            <Plus className="h-3.5 w-3.5 mr-1" /> Build New Template
+          </Button>
+        </CardHeader>
+
+        <CardContent className="p-6">
+          {quickMeals.length === 0 ? (
+            <div className="p-8 border border-dashed border-neutral-800 rounded-xl text-center space-y-3">
+              <p className="text-xs text-neutral-400">
+                No saved meal templates found. Build a reusable meal template (e.g. &quot;Rice, Dal &amp; Eggs&quot;) to assign to your weekly A/B/C plan.
+              </p>
+              <Button
+                size="sm"
+                onClick={() => {
+                  setEditingQuickMeal(null)
+                  setTemplateModalOpen(true)
+                }}
+                className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs"
+              >
+                <Plus className="h-3.5 w-3.5 mr-1" /> Create Template
+              </Button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {quickMeals.map((qm) => {
+                const cals = qm.totals?.calories ? Math.round(Number(qm.totals.calories)) : 0
+                const prot = qm.totals?.protein_g ? Math.round(Number(qm.totals.protein_g)) : 0
+                const carbs = qm.totals?.carbs_g ? Math.round(Number(qm.totals.carbs_g)) : 0
+                const fat = qm.totals?.fat_g ? Math.round(Number(qm.totals.fat_g)) : 0
+
+                return (
+                  <div
+                    key={qm.id}
+                    className="p-4 bg-neutral-950 border border-neutral-800 rounded-xl flex flex-col justify-between space-y-3 hover:border-neutral-700 transition-all"
+                  >
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10px] font-mono font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-neutral-900 text-neutral-300 border border-neutral-800">
+                          {qm.meal_type}
+                        </span>
+
+                        <div className="flex items-center gap-1">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => {
+                              setEditingQuickMeal(qm)
+                              setTemplateModalOpen(true)
+                            }}
+                            className="h-6 w-6 text-neutral-400 hover:text-white"
+                          >
+                            <Edit2 className="h-3 w-3" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => setDeletingQmId(qm.id)}
+                            className="h-6 w-6 text-neutral-400 hover:text-red-400"
+                          >
+                            <Trash2 className="h-3 w-3" />
+                          </Button>
+                        </div>
+                      </div>
+
+                      <div>
+                        <div className="font-bold text-sm text-white">{qm.name}</div>
+                        <div className="text-xs font-mono text-orange-400 mt-1">
+                          {cals} kcal • {prot}g P • {carbs}g C • {fat}g F
+                        </div>
+                      </div>
+
+                      <div className="text-[11px] text-neutral-400 line-clamp-2">
+                        {qm.items && qm.items.length > 0
+                          ? qm.items.map((i) => `${i.food_name || "Food"} (${Math.round(i.quantity_g)}g)`).join(", ")
+                          : "No ingredients added yet."}
+                      </div>
+                    </div>
+
+                    <div className="pt-2 border-t border-neutral-900 flex items-center justify-between">
+                      <span className="text-[11px] text-neutral-500 font-mono">
+                        {qm.items ? qm.items.length : 0} ingredient(s)
+                      </span>
+
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={async () => {
+                          try {
+                            await nutritionApi.logQuickMeal(qm.id, { date: selectedDate })
+                            await loadData()
+                            setSuccessMsg(`Logged template "${qm.name}" to today's intake!`)
+                            setTimeout(() => setSuccessMsg(null), 3000)
+                          } catch (err: unknown) {
+                            setError(err instanceof Error ? err.message : "Failed to log template.")
+                          }
+                        }}
+                        className="h-7 text-[11px] bg-amber-950/80 border border-amber-800 text-amber-300 hover:bg-amber-900 font-bold"
+                      >
+                        <Zap className="h-3 w-3 mr-1" /> Log to Today
+                      </Button>
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
       {/* PHASE 2B: STRUCTURED MEAL TIMELINE */}
       <div className="space-y-4">
         <div className="flex items-center justify-between">
@@ -610,7 +771,6 @@ export default function NutritionPage() {
             const mealGroup = meals.find((m) => m.meal_type === mType.id)
             const hasLoggedItems = mealGroup && mealGroup.items && mealGroup.items.length > 0
 
-            // Check if there is a planned meal for this slot from weekly plan
             const slotKey = Object.keys(SLOT_MAP).find((k) => SLOT_MAP[k] === mType.id)
             const plannedInfo = slotKey ? todayPlannedSlots[slotKey] : null
 
@@ -637,7 +797,6 @@ export default function NutritionPage() {
                     <span className="text-base">{mType.icon}</span>
                     <span className="font-semibold text-sm text-white capitalize">{mType.label}</span>
 
-                    {/* STATUS BADGE */}
                     {hasLoggedItems ? (
                       <span className="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded bg-emerald-950 text-emerald-400 border border-emerald-800 flex items-center gap-1">
                         <CheckCircle2 className="h-3 w-3" /> Logged
@@ -788,7 +947,6 @@ export default function NutritionPage() {
           </CardHeader>
 
           <CardContent className="p-6 space-y-6">
-            {/* STAT CARDS */}
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-xs">
               <div className="p-4 bg-neutral-950 border border-neutral-800 rounded-xl space-y-1">
                 <div className="text-neutral-400 font-medium">Avg Daily Calories</div>
@@ -821,7 +979,6 @@ export default function NutritionPage() {
               </div>
             </div>
 
-            {/* 7-DAY TREND BAR VISUALIZATION */}
             <div className="space-y-2">
               <div className="text-xs font-semibold text-neutral-400 uppercase tracking-wider">
                 Daily Intake Breakdown
@@ -861,9 +1018,20 @@ export default function NutritionPage() {
         </Card>
       )}
 
-      {/* ========================================================================= */}
-      {/* MODAL 1: LOG CHOICE (FOOD vs MACROS)                                      */}
-      {/* ========================================================================= */}
+      {/* MEAL TEMPLATE BUILDER MODAL */}
+      <MealTemplateModal
+        isOpen={templateModalOpen}
+        onClose={() => setTemplateModalOpen(false)}
+        foods={foods}
+        editingQuickMeal={editingQuickMeal}
+        onTemplateSaved={(savedQm) => {
+          loadData()
+          setSuccessMsg(`Meal template "${savedQm.name}" saved successfully!`)
+          setTimeout(() => setSuccessMsg(null), 3000)
+        }}
+      />
+
+      {/* MODAL 1: LOG CHOICE */}
       <Modal isOpen={modalMode === "CHOICE"} onClose={closeModal} title="LOG NUTRITION">
         <div className="space-y-4 py-2">
           <p className="text-xs text-neutral-400">Choose how you want to log your nutrition:</p>
@@ -880,7 +1048,7 @@ export default function NutritionPage() {
                 <div>
                   <div className="font-bold text-white text-sm group-hover:text-emerald-400">LOG FOOD</div>
                   <div className="text-xs text-neutral-400 mt-0.5">
-                    Select items from food library with calculated macros per quantity.
+                    Select single food item with automated macro calculation.
                   </div>
                 </div>
               </div>
@@ -913,14 +1081,35 @@ export default function NutritionPage() {
                     <Zap className="h-5 w-5" />
                   </div>
                   <div>
-                    <div className="font-bold text-white text-sm group-hover:text-amber-400">LOG QUICK MEAL TEMPLATE</div>
+                    <div className="font-bold text-white text-sm group-hover:text-amber-400">LOG MEAL TEMPLATE</div>
                     <div className="text-xs text-neutral-400 mt-0.5">
-                      Log saved template meals into real logged meal items.
+                      Log saved multi-food meal templates directly into real meal items.
                     </div>
                   </div>
                 </div>
               </button>
             )}
+
+            <button
+              onClick={() => {
+                closeModal()
+                setEditingQuickMeal(null)
+                setTemplateModalOpen(true)
+              }}
+              className="w-full p-4 bg-neutral-950 border border-dashed border-emerald-800 hover:border-emerald-500 rounded-xl text-left transition-all group flex items-center justify-between"
+            >
+              <div className="flex items-center gap-3">
+                <div className="p-2.5 rounded-lg bg-emerald-950 border border-emerald-800 text-emerald-400">
+                  <Plus className="h-5 w-5" />
+                </div>
+                <div>
+                  <div className="font-bold text-white text-sm group-hover:text-emerald-400">BUILD NEW TEMPLATE</div>
+                  <div className="text-xs text-neutral-400 mt-0.5">
+                    Combine multiple foods (e.g. Rice, Dal &amp; Eggs) into a reusable template.
+                  </div>
+                </div>
+              </div>
+            </button>
           </div>
 
           <div className="pt-2">
@@ -931,9 +1120,7 @@ export default function NutritionPage() {
         </div>
       </Modal>
 
-      {/* ========================================================================= */}
-      {/* MODAL 2: LOG FOOD FORM                                                    */}
-      {/* ========================================================================= */}
+      {/* MODAL 2: LOG FOOD FORM */}
       <Modal isOpen={modalMode === "LOG_FOOD"} onClose={closeModal} title="Log Food Item">
         <form onSubmit={handleLogFood} className="space-y-4">
           <div>
@@ -952,7 +1139,7 @@ export default function NutritionPage() {
           </div>
 
           <div>
-            <label className="text-xs font-medium text-neutral-300 mb-1 block">Search & Select Food</label>
+            <label className="text-xs font-medium text-neutral-300 mb-1 block">Search &amp; Select Food</label>
             <Input
               placeholder="Type to filter foods..."
               value={foodSearch}
@@ -1024,9 +1211,7 @@ export default function NutritionPage() {
         </form>
       </Modal>
 
-      {/* ========================================================================= */}
-      {/* MODAL 3: LOG MACROS DIRECTLY FORM                                         */}
-      {/* ========================================================================= */}
+      {/* MODAL 3: LOG MACROS DIRECTLY FORM */}
       <Modal isOpen={modalMode === "LOG_MACROS"} onClose={closeModal} title="Log Direct Macros">
         <form onSubmit={handleLogDirectMacros} className="space-y-4">
           <div>
@@ -1129,13 +1314,11 @@ export default function NutritionPage() {
         </form>
       </Modal>
 
-      {/* ========================================================================= */}
-      {/* MODAL 4: QUICK MEAL SELECTION MODAL                                       */}
-      {/* ========================================================================= */}
-      <Modal isOpen={modalMode === "QUICK_MEAL"} onClose={closeModal} title="Log Quick Meal Template">
+      {/* MODAL 4: QUICK MEAL SELECTION MODAL */}
+      <Modal isOpen={modalMode === "QUICK_MEAL"} onClose={closeModal} title="Log Meal Template">
         <form onSubmit={handleLogQuickMeal} className="space-y-4">
           <div>
-            <label className="text-xs font-medium text-neutral-300 mb-1 block">Select Quick Meal</label>
+            <label className="text-xs font-medium text-neutral-300 mb-1 block">Select Meal Template</label>
             <select
               className="w-full bg-neutral-950 border border-neutral-700 rounded-md p-2 text-white text-xs focus:ring-1 focus:ring-amber-500 focus:outline-none"
               value={selectedQuickMealId}
@@ -1160,15 +1343,13 @@ export default function NutritionPage() {
               disabled={submitting || !selectedQuickMealId}
               className="bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold"
             >
-              {submitting ? "Logging..." : "LOG QUICK MEAL"}
+              {submitting ? "Logging..." : "LOG TEMPLATE"}
             </Button>
           </div>
         </form>
       </Modal>
 
-      {/* ========================================================================= */}
-      {/* DELETE CONFIRMATION MODAL                                                 */}
-      {/* ========================================================================= */}
+      {/* DELETE ITEM CONFIRMATION MODAL */}
       <Modal
         isOpen={deletingItemId !== null}
         onClose={() => setDeletingItemId(null)}
@@ -1195,6 +1376,38 @@ export default function NutritionPage() {
               className="bg-red-700 hover:bg-red-800 text-white text-xs font-bold"
             >
               Confirm Delete
+            </Button>
+          </div>
+        </div>
+      </Modal>
+
+      {/* DELETE TEMPLATE CONFIRMATION MODAL */}
+      <Modal
+        isOpen={deletingQmId !== null}
+        onClose={() => setDeletingQmId(null)}
+        title="Delete Meal Template?"
+      >
+        <div className="space-y-4 py-2 text-xs">
+          <p className="text-neutral-300">
+            Are you sure you want to delete this meal template? This action will remove the template definition, but will NOT delete any previously logged meals or historical snapshots.
+          </p>
+
+          <div className="flex items-center justify-end gap-2 pt-2">
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => setDeletingQmId(null)}
+              className="text-xs"
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              onClick={() => deletingQmId && handleDeleteQuickMeal(deletingQmId)}
+              disabled={submitting}
+              className="bg-red-700 hover:bg-red-800 text-white text-xs font-bold"
+            >
+              Confirm Delete Template
             </Button>
           </div>
         </div>

@@ -937,7 +937,7 @@ def calculate_recipe_multiplier(payload: RecipeMultiplierRequest, db: Session = 
         tot_prot += snaps["snapshot_protein_g"]
         tot_carb += snaps["snapshot_carbs_g"]
         tot_fat += snaps["snapshot_fat_g"]
-        tot_fib += snaps["snapshot_fiber_g"]
+        tot_fib += snaps["snapshot_fiber_g"] or Decimal("0")
 
         scaled_items.append(ScaledItem(
             food_id=item.food_id,
@@ -948,7 +948,7 @@ def calculate_recipe_multiplier(payload: RecipeMultiplierRequest, db: Session = 
             scaled_protein_g=snaps["snapshot_protein_g"],
             scaled_carbs_g=snaps["snapshot_carbs_g"],
             scaled_fat_g=snaps["snapshot_fat_g"],
-            scaled_fiber_g=snaps["snapshot_fiber_g"],
+            scaled_fiber_g=snaps["snapshot_fiber_g"] or Decimal("0"),
         ))
 
     scaled_totals = MealTotals(
