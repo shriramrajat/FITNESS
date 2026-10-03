@@ -420,20 +420,25 @@ def update_meal_item(item_id: int, payload: MealItemUpdate, db: Session = Depend
     if not item:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Meal item not found")
 
-    food = item.food
-    if not food:
-        # food_id was SET NULL — cannot recalculate without food definition
-        raise HTTPException(
-            status.HTTP_400_BAD_REQUEST,
-            "The original food for this item has been removed. Delete and re-add the item.",
-        )
+    hundredth = Decimal("0.01")
+    old_qty = item.quantity_g if item.quantity_g > Decimal("0") else Decimal("1.0")
+    new_qty = payload.quantity_g
 
-    # Recalculate snapshot from CURRENT food definition at new quantity
-    snapshots = _calc_snapshot(food, payload.quantity_g)
-    item.quantity_g = payload.quantity_g
-    for key, value in snapshots.items():
-        setattr(item, key, value)
+    if item.food and not item.food.is_archived:
+        snapshots = _calc_snapshot(item.food, new_qty)
+        for key, value in snapshots.items():
+            setattr(item, key, value)
+    else:
+        # Scale stored historical snapshots proportionally to preserve macro ratios
+        ratio = Decimal(str(new_qty)) / Decimal(str(old_qty))
+        item.snapshot_calories = (item.snapshot_calories * ratio).quantize(hundredth)
+        item.snapshot_protein_g = (item.snapshot_protein_g * ratio).quantize(hundredth)
+        item.snapshot_carbs_g = (item.snapshot_carbs_g * ratio).quantize(hundredth)
+        item.snapshot_fat_g = (item.snapshot_fat_g * ratio).quantize(hundredth)
+        if item.snapshot_fiber_g is not None:
+            item.snapshot_fiber_g = (item.snapshot_fiber_g * ratio).quantize(hundredth)
 
+    item.quantity_g = new_qty
     db.commit()
 
     item = db.execute(
@@ -1033,6 +1038,19 @@ def log_daily_plan(payload: LogDailyPlanRequest, db: Session = Depends(get_db)):
 
         qm = opt.quick_meal
         meal_type = SLOT_TO_MEAL_TYPE.get(slot_key, qm.meal_type)
+
+        # Idempotency check: Remove pre-existing logged plan meal for same date, slot/type, and template name
+        existing_meals = db.execute(
+            select(Meal).where(
+                Meal.date == target_date,
+                Meal.meal_type == meal_type,
+                Meal.name == qm.name,
+            )
+        ).scalars().all()
+        for em in existing_meals:
+            db.delete(em)
+        if existing_meals:
+            db.flush()
 
         # Create Meal
         meal = Meal(

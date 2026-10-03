@@ -803,7 +803,7 @@ def _generate_observations(
     # --- NUTRITION ---
     if nutrition.days_logged > 0:
         if nutrition.protein_target_hit_pct is not None:
-            hit_pct = float(nutrition.protein_target_hit_pct)
+            hit_pct = round(float(nutrition.protein_target_hit_pct), 2)
             desc = (
                 f"Protein target was reached on {nutrition.protein_target_hit_days} "
                 f"of {nutrition.days_logged} logged days ({nutrition.protein_target_hit_pct}%)."
@@ -812,7 +812,7 @@ def _generate_observations(
                 category="nutrition",
                 title="Protein target consistency",
                 description=desc,
-                severity="positive" if hit_pct >= 70 else ("warning" if hit_pct < 40 else "info"),
+                severity="positive" if hit_pct >= 70.0 else ("warning" if hit_pct < 40.0 else "info"),
             ))
         if nutrition.target_calories and nutrition.avg_calories:
             gap = nutrition.avg_calories - Decimal(str(nutrition.target_calories))
@@ -873,11 +873,11 @@ def _generate_observations(
             category="hydration",
             title="Hydration target consistency",
             description=desc,
-            severity="positive" if float(hydration.target_hit_pct) >= 70 else "info",
+            severity="positive" if round(float(hydration.target_hit_pct), 2) >= 70.0 else "info",
         ))
 
     # --- ADHERENCE ---
-    if adherence.workout_pct is not None and float(adherence.workout_pct) >= 70:
+    if adherence.workout_pct is not None and round(float(adherence.workout_pct), 2) >= 70.0:
         obs.append(Observation(
             category="adherence",
             title="Training adherence",

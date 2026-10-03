@@ -21,14 +21,12 @@ from app.schemas.profile import ProfileResponse, ProfileUpsert
 router = APIRouter()
 
 # The one and only valid profile id for this single-user application.
-_PROFILE_ID = 1
-
-UTC = ZoneInfo("UTC")
-
+from sqlalchemy import select
 
 def _get_profile_or_none(db: Session) -> Profile | None:
     """Return the single profile row, or None if it does not exist yet."""
-    return db.get(Profile, _PROFILE_ID)
+    p = db.execute(select(Profile).order_by(Profile.id.asc()).limit(1)).scalar_one_or_none()
+    return p if p else db.get(Profile, _PROFILE_ID)
 
 
 # ── GET /api/profile ──────────────────────────────────────────────────────────
