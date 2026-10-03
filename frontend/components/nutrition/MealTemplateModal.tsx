@@ -41,6 +41,7 @@ interface MealTemplateModalProps {
   isOpen: boolean
   onClose: () => void
   onTemplateSaved: (savedQm: QuickMeal) => void
+  onFoodCreated?: (newFood: Food) => void
   foods: Food[]
   editingQuickMeal?: QuickMeal | null
 }
@@ -49,6 +50,7 @@ export function MealTemplateModal({
   isOpen,
   onClose,
   onTemplateSaved,
+  onFoodCreated,
   foods,
   editingQuickMeal,
 }: MealTemplateModalProps) {
@@ -60,9 +62,26 @@ export function MealTemplateModal({
   const [foodSearch, setFoodSearch] = React.useState("")
   const [selectedFoodId, setSelectedFoodId] = React.useState<number | "">("")
   const [selectedQuantityG, setSelectedQuantityG] = React.useState<number | "">(100)
+  const [localFoods, setLocalFoods] = React.useState<Food[]>(foods)
+
+  // Custom food inline creation state
+  const [showCreateFood, setShowCreateFood] = React.useState(false)
+  const [newFoodName, setNewFoodName] = React.useState("")
+  const [newFoodBrand, setNewFoodBrand] = React.useState("")
+  const [newFoodServingG, setNewFoodServingG] = React.useState<number | "">(100)
+  const [newFoodCalories, setNewFoodCalories] = React.useState<number | "">(0)
+  const [newFoodProtein, setNewFoodProtein] = React.useState<number | "">(0)
+  const [newFoodCarbs, setNewFoodCarbs] = React.useState<number | "">(0)
+  const [newFoodFat, setNewFoodFat] = React.useState<number | "">(0)
+  const [newFoodFiber, setNewFoodFiber] = React.useState<number | "">("")
+  const [creatingFood, setCreatingFood] = React.useState(false)
 
   const [submitting, setSubmitting] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
+
+  React.useEffect(() => {
+    setLocalFoods(foods)
+  }, [foods])
 
   // Populate form if editing
   React.useEffect(() => {
@@ -97,15 +116,56 @@ export function MealTemplateModal({
 
   // Filter foods by search term
   const filteredFoods = React.useMemo(() => {
-    if (!foodSearch.trim()) return foods
+    if (!foodSearch.trim()) return localFoods
     const term = foodSearch.toLowerCase()
-    return foods.filter(
+    return localFoods.filter(
       (f) => f.name.toLowerCase().includes(term) || (f.brand && f.brand.toLowerCase().includes(term))
     )
-  }, [foods, foodSearch])
+  }, [localFoods, foodSearch])
 
   // Selected food object
-  const activeSelectedFood = foods.find((f) => f.id === Number(selectedFoodId))
+  const activeSelectedFood = localFoods.find((f) => f.id === Number(selectedFoodId))
+
+  const handleCreateCustomFood = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!newFoodName.trim()) {
+      setError("Food name is required.")
+      return
+    }
+    try {
+      setCreatingFood(true)
+      setError(null)
+      const res = await nutritionApi.createFood({
+        name: newFoodName.trim(),
+        brand: newFoodBrand.trim() || null,
+        serving_size_g: Number(newFoodServingG) || 100,
+        calories_per_100g: Number(newFoodCalories) || 0,
+        protein_per_100g: Number(newFoodProtein) || 0,
+        carbs_per_100g: Number(newFoodCarbs) || 0,
+        fat_per_100g: Number(newFoodFat) || 0,
+        fiber_per_100g: newFoodFiber !== "" ? Number(newFoodFiber) : null,
+      })
+      const createdFood = res
+      setLocalFoods((prev) => [createdFood, ...prev])
+      if (onFoodCreated) {
+        onFoodCreated(createdFood)
+      }
+      setSelectedFoodId(createdFood.id)
+      setSelectedQuantityG(createdFood.serving_size_g || 100)
+      setShowCreateFood(false)
+      setNewFoodName("")
+      setNewFoodBrand("")
+      setNewFoodCalories(0)
+      setNewFoodProtein(0)
+      setNewFoodCarbs(0)
+      setNewFoodFat(0)
+      setNewFoodFiber("")
+    } catch (err: any) {
+      setError(err?.response?.data?.detail || "Failed to create custom food.")
+    } finally {
+      setCreatingFood(false)
+    }
+  }
 
   // Add food to draft list
   const handleAddIngredient = () => {
@@ -306,10 +366,117 @@ export function MealTemplateModal({
 
         {/* INGREDIENT ADDER SECTION */}
         <div className="p-4 bg-neutral-950 border border-neutral-800 rounded-xl space-y-3">
-          <div className="text-xs font-bold text-white flex items-center gap-2">
-            <BookOpen className="h-4 w-4 text-emerald-400" />
-            <span>Add Foods from Library</span>
+          <div className="flex items-center justify-between">
+            <div className="text-xs font-bold text-white flex items-center gap-2">
+              <BookOpen className="h-4 w-4 text-emerald-400" />
+              <span>Add Foods from Library</span>
+            </div>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setShowCreateFood(!showCreateFood)}
+              className="h-7 px-2 text-xs text-emerald-400 hover:text-emerald-300 hover:bg-emerald-950/40"
+            >
+              {showCreateFood ? "Cancel New Food" : "+ Create Custom Food"}
+            </Button>
           </div>
+
+          {showCreateFood && (
+            <form onSubmit={handleCreateCustomFood} className="p-3 bg-neutral-900 border border-emerald-500/30 rounded-lg space-y-3">
+              <div className="text-xs font-semibold text-emerald-400">Create New Custom Food Item</div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="text-[10px] text-neutral-400">Food Name *</label>
+                  <Input
+                    value={newFoodName}
+                    onChange={(e) => setNewFoodName(e.target.value)}
+                    placeholder="e.g. Masala Oats"
+                    className="h-7 text-xs"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="text-[10px] text-neutral-400">Brand (Optional)</label>
+                  <Input
+                    value={newFoodBrand}
+                    onChange={(e) => setNewFoodBrand(e.target.value)}
+                    placeholder="e.g. Saffola"
+                    className="h-7 text-xs"
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-5 gap-1.5">
+                <div>
+                  <label className="text-[10px] text-neutral-400">Serving(g)</label>
+                  <Input
+                    type="number"
+                    value={newFoodServingG}
+                    onChange={(e) => setNewFoodServingG(e.target.value === "" ? "" : Number(e.target.value))}
+                    className="h-7 text-xs font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="text-[10px] text-neutral-400">Cal / 100g</label>
+                  <Input
+                    type="number"
+                    value={newFoodCalories}
+                    onChange={(e) => setNewFoodCalories(e.target.value === "" ? "" : Number(e.target.value))}
+                    className="h-7 text-xs font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="text-[10px] text-neutral-400">Protein (g)</label>
+                  <Input
+                    type="number"
+                    step="0.1"
+                    value={newFoodProtein}
+                    onChange={(e) => setNewFoodProtein(e.target.value === "" ? "" : Number(e.target.value))}
+                    className="h-7 text-xs font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="text-[10px] text-neutral-400">Carbs (g)</label>
+                  <Input
+                    type="number"
+                    step="0.1"
+                    value={newFoodCarbs}
+                    onChange={(e) => setNewFoodCarbs(e.target.value === "" ? "" : Number(e.target.value))}
+                    className="h-7 text-xs font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="text-[10px] text-neutral-400">Fat (g)</label>
+                  <Input
+                    type="number"
+                    step="0.1"
+                    value={newFoodFat}
+                    onChange={(e) => setNewFoodFat(e.target.value === "" ? "" : Number(e.target.value))}
+                    className="h-7 text-xs font-mono"
+                  />
+                </div>
+              </div>
+              <div className="flex justify-end gap-2 pt-1">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setShowCreateFood(false)}
+                  className="h-7 text-xs text-neutral-400"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  disabled={creatingFood}
+                  size="sm"
+                  className="h-7 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs"
+                >
+                  {creatingFood ? "Saving..." : "Save & Use Food"}
+                </Button>
+              </div>
+            </form>
+          )}
 
           <div className="space-y-2">
             <div className="relative">

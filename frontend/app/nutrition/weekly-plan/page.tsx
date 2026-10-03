@@ -639,6 +639,7 @@ export default function WeeklyPlanPage() {
         onClose={() => setTemplateModalOpen(false)}
         foods={foods}
         editingQuickMeal={editingQuickMeal}
+        onFoodCreated={(newFood) => setFoods((prev) => [newFood, ...prev])}
         onTemplateSaved={(savedQm) => {
           loadData()
           setSuccessMsg(`Meal template "${savedQm.name}" saved!`)

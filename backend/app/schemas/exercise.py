@@ -80,3 +80,28 @@ class ExerciseResponse(BaseModel):
             instructions=exercise.instructions,
             category_name=exercise.category.name if exercise.category else None,
         )
+
+
+class ExerciseUpdate(BaseModel):
+    name: Optional[str] = Field(None, min_length=1, max_length=100)
+    category_id: Optional[int] = None
+    exercise_type: Optional[ExerciseTypeEnum] = None
+    is_unilateral: Optional[bool] = None
+    default_rest_seconds: Optional[int] = Field(None, ge=0, le=3600)
+    instructions: Optional[str] = Field(None, max_length=2000)
+
+    @model_validator(mode="before")
+    @classmethod
+    def validate_fields(cls, data):
+        if isinstance(data, dict):
+            name = data.get("name")
+            if isinstance(name, str):
+                trimmed = name.strip()
+                if not trimmed:
+                    raise ValueError("Exercise name cannot be blank")
+                data["name"] = trimmed
+            instructions = data.get("instructions")
+            if isinstance(instructions, str):
+                data["instructions"] = instructions.strip() or None
+        return data
+

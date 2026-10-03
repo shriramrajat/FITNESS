@@ -246,6 +246,28 @@ def update_food(food_id: int, payload: FoodUpdate, db: Session = Depends(get_db)
     return food
 
 
+@router.delete("/foods/{food_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_food(food_id: int, db: Session = Depends(get_db)):
+    food = db.get(Food, food_id)
+    if not food or food.is_archived:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Food not found")
+
+    qmi_count = db.execute(
+        select(func.count(QuickMealItem.id)).where(QuickMealItem.food_id == food_id)
+    ).scalar()
+    if qmi_count and qmi_count > 0:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            f"Cannot delete food: it is referenced by {qmi_count} quick meal template(s). "
+            "Remove it from templates first.",
+        )
+
+    # Archive food to preserve historical meal_item snapshots
+    food.is_archived = True
+    db.commit()
+    return None
+
+
 # ─────────────────────────────────────────────────────────────────────────────
 # MEAL endpoints
 # ─────────────────────────────────────────────────────────────────────────────

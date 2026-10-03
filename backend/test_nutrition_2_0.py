@@ -108,6 +108,13 @@ def run_tests():
         check("15. Analytics response includes daily_breakdown", "daily_breakdown" in an_data)
         check("16. Breakdown has start_date and end_date", "start_date" in an_data and "end_date" in an_data)
 
+    # Cleanup test data created during run
+    with SessionLocal() as db:
+        db.query(WeeklyMealPlanOption).filter(WeeklyMealPlanOption.quick_meal_id == qm_id).delete()
+        db.query(QuickMealItem).filter(QuickMealItem.quick_meal_id == qm_id).delete()
+        db.query(QuickMeal).filter(QuickMeal.id == qm_id).delete()
+        db.commit()
+
     print(f"\nRESULTS: {PASS} PASS | {FAIL} FAIL")
     if FAIL > 0:
         print("FAILURES:")

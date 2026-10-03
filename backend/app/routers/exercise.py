@@ -14,6 +14,7 @@ from app.schemas.exercise import (
     ExerciseCreate,
     ExerciseResponse,
     ExerciseTypeEnum,
+    ExerciseUpdate,
 )
 
 router = APIRouter()
@@ -138,3 +139,76 @@ def create_exercise(payload: ExerciseCreate, db: Session = Depends(get_db)):
     ).scalar_one()
 
     return ExerciseResponse.from_orm_with_category(ex_with_cat)
+
+
+# ── PUT /api/exercises/{exercise_id} ───────────────────────────────────────────
+
+@router.put(
+    "/exercises/{exercise_id}",
+    response_model=ExerciseResponse,
+    summary="Update exercise details",
+    description="Updates an existing exercise record.",
+)
+def update_exercise(exercise_id: int, payload: ExerciseUpdate, db: Session = Depends(get_db)):
+    ex = db.get(Exercise, exercise_id)
+    if ex is None or ex.is_archived:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Exercise not found or is archived.",
+        )
+
+    updates = payload.model_dump(exclude_unset=True)
+    if "category_id" in updates and updates["category_id"] is not None:
+        cat_stmt = select(ExerciseCategory).where(ExerciseCategory.id == updates["category_id"])
+        cat = db.execute(cat_stmt).scalar_one_or_none()
+        if cat is None:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Exercise category with ID {updates['category_id']} does not exist.",
+            )
+
+    if "name" in updates and updates["name"]:
+        dup_stmt = select(Exercise).where(Exercise.name.ilike(updates["name"]), Exercise.id != exercise_id)
+        existing = db.execute(dup_stmt).scalar_one_or_none()
+        if existing is not None:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"An exercise named '{updates['name']}' already exists.",
+            )
+
+    for key, value in updates.items():
+        if key == "exercise_type" and value is not None:
+            setattr(ex, key, value.value if hasattr(value, "value") else value)
+        else:
+            setattr(ex, key, value)
+
+    db.commit()
+    db.refresh(ex)
+
+    ex_with_cat = db.execute(
+        select(Exercise).where(Exercise.id == ex.id).options(joinedload(Exercise.category))
+    ).scalar_one()
+
+    return ExerciseResponse.from_orm_with_category(ex_with_cat)
+
+
+# ── DELETE /api/exercises/{exercise_id} ────────────────────────────────────────
+
+@router.delete(
+    "/exercises/{exercise_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Archive exercise",
+    description="Soft-deletes an exercise by setting is_archived=True.",
+)
+def delete_exercise(exercise_id: int, db: Session = Depends(get_db)):
+    ex = db.get(Exercise, exercise_id)
+    if ex is None or ex.is_archived:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Exercise not found.",
+        )
+
+    ex.is_archived = True
+    db.commit()
+    return None
+

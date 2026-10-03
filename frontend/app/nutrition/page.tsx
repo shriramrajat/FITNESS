@@ -21,6 +21,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { Modal } from "@/components/ui/modal"
 import { ProgressBar } from "@/components/ui/progress"
 import { MealTemplateModal } from "@/components/nutrition/MealTemplateModal"
+import { FoodManagerModal } from "@/components/nutrition/FoodManagerModal"
 import {
   Utensils,
   Plus,
@@ -80,6 +81,9 @@ export default function NutritionPage() {
   // Meal Template Builder Modal State
   const [templateModalOpen, setTemplateModalOpen] = React.useState(false)
   const [editingQuickMeal, setEditingQuickMeal] = React.useState<QuickMeal | null>(null)
+
+  // Food Manager modal state
+  const [isFoodManagerOpen, setIsFoodManagerOpen] = React.useState(false)
 
   // Log Form State
   const [selectedMealType, setSelectedMealType] = React.useState<string>("breakfast")
@@ -457,6 +461,15 @@ export default function NutritionPage() {
               </Button>
             )}
           </div>
+
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setIsFoodManagerOpen(true)}
+            className="text-xs border-neutral-700 text-neutral-300 hover:bg-neutral-800 font-semibold"
+          >
+            <BookOpen className="h-3.5 w-3.5 mr-1 text-emerald-400" /> Food Library
+          </Button>
 
           <Button
             variant="outline"
@@ -1024,6 +1037,7 @@ export default function NutritionPage() {
         onClose={() => setTemplateModalOpen(false)}
         foods={foods}
         editingQuickMeal={editingQuickMeal}
+        onFoodCreated={(newFood) => setFoods((prev) => [newFood, ...prev])}
         onTemplateSaved={(savedQm) => {
           loadData()
           setSuccessMsg(`Meal template "${savedQm.name}" saved successfully!`)
@@ -1412,6 +1426,14 @@ export default function NutritionPage() {
           </div>
         </div>
       </Modal>
+
+      {/* FOOD MANAGER MODAL */}
+      <FoodManagerModal
+        isOpen={isFoodManagerOpen}
+        onClose={() => setIsFoodManagerOpen(false)}
+        foods={foods}
+        onFoodsUpdated={loadData}
+      />
     </div>
   )
 }

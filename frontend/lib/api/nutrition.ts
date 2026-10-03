@@ -161,6 +161,25 @@ export const nutritionApi = {
     
   getFoods: (search?: string) =>
     api.get<Food[]>('/api/foods', { params: search ? { search } : undefined }),
+
+  createFood: (data: {
+    name: string;
+    brand?: string | null;
+    serving_size_g: number;
+    serving_description?: string | null;
+    calories_per_100g: number;
+    protein_per_100g: number;
+    carbs_per_100g: number;
+    fat_per_100g: number;
+    fiber_per_100g?: number | null;
+    is_favourite?: boolean;
+  }) => api.post<Food>('/api/foods', data),
+
+  updateFood: (foodId: number, data: Partial<Food>) =>
+    api.put<Food>(`/api/foods/${foodId}`, data),
+
+  deleteFood: (foodId: number) =>
+    api.delete(`/api/foods/${foodId}`),
     
   getMeals: (date?: string) =>
     api.get<Meal[]>('/api/meals', { params: date ? { date } : undefined }),
