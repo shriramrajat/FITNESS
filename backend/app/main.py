@@ -60,6 +60,17 @@ def create_app() -> FastAPI:
     except Exception as e:
         print(f"Seed warning: {e}")
 
+    try:
+        from scripts.seed_profile import seed_default_profile
+        from app.database import SessionLocal
+        db = SessionLocal()
+        try:
+            seed_default_profile(db)
+        finally:
+            db.close()
+    except Exception as e:
+        print(f"Profile seed warning: {e}")
+
     app = FastAPI(
         title=settings.APP_TITLE,
         version=settings.APP_VERSION,

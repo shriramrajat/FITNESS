@@ -12,6 +12,7 @@ import datetime
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -20,8 +21,12 @@ from app.schemas.profile import ProfileResponse, ProfileUpsert
 
 router = APIRouter()
 
-# The one and only valid profile id for this single-user application.
-from sqlalchemy import select
+# This application is single-user.  id=1 is the only valid profile row.
+_PROFILE_ID: int = 1
+
+# Timezone shorthand used for updated_at stamps.
+UTC = datetime.timezone.utc
+
 
 def _get_profile_or_none(db: Session) -> Profile | None:
     """Return the single profile row, or None if it does not exist yet."""

@@ -13,6 +13,7 @@ import {
 } from "@/lib/api/workout"
 import { getLocalDateString, getNowLocalIso } from "@/lib/date"
 import { getErrorMessage } from "@/lib/api/client"
+import { weightApi } from "@/lib/api/weight"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -42,6 +43,7 @@ import {
   RotateCcw,
   SkipForward,
   Info,
+  Scale,
 } from "lucide-react"
 
 const ACTIVE_SESSION_STORAGE_KEY = "fitness_os_active_session_id"
@@ -117,6 +119,36 @@ function WorkoutContent() {
   const [editIsWarmup, setEditIsWarmup] = React.useState<boolean>(false)
   const [editNotes, setEditNotes] = React.useState<string>("")
 
+  // Bodyweight blocker state
+  // true  → current session date has no bodyweight entry → CTA is shown
+  // false → weight entry found or exercise is not bodyweight type
+  const [bodyweightMissing, setBodyweightMissing] = React.useState<boolean>(false)
+  // Inline weight-entry form state (inside the CTA)
+  const [bwWeight, setBwWeight] = React.useState<number | "">("")
+  const [bwNotes, setBwNotes] = React.useState<string>("")
+  const [logWeightLoading, setLogWeightLoading] = React.useState<boolean>(false)
+
+  // ── Bodyweight check helper ───────────────────────────────────────────────
+  /**
+   * Checks whether a bodyweight entry exists for `checkDate` or earlier.
+   * Sets bodyweightMissing accordingly.
+   */
+  const checkBodyweightForDate = React.useCallback(async (checkDate: string) => {
+    try {
+      // 1. Check weight history for an entry on or before checkDate
+      const history = await weightApi.getWeightHistory()
+      if (Array.isArray(history) && history.some(h => h.date <= checkDate && h.weight_kg > 0)) {
+        setBodyweightMissing(false)
+        return
+      }
+      // 2. Fallback to canonical check for checkDate
+      const canonical = await weightApi.getCanonicalWeight(checkDate)
+      setBodyweightMissing(!canonical || !canonical.canonical_weight_kg)
+    } catch {
+      setBodyweightMissing(true)
+    }
+  }, [])
+
   // Initial Data Load & Session Restoration
   const loadData = React.useCallback(async () => {
     try {
@@ -173,6 +205,9 @@ function WorkoutContent() {
         // Load sets for active session
         const sets = await workoutApi.getWorkoutSessionSets(currentActive.id)
         setSessionSets(sets)
+
+        // Pre-check bodyweight so the CTA is ready before the user taps Log Set
+        await checkBodyweightForDate(currentActive.date)
 
         // Load plan exercises and attached templates if plan attached
         if (currentActive.plan_id) {
@@ -231,7 +266,7 @@ function WorkoutContent() {
     } finally {
       setLoading(false)
     }
-  }, [date, queryPlanId, selectedPlanId])
+  }, [date, queryPlanId, selectedPlanId, checkBodyweightForDate])
 
   React.useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -370,6 +405,9 @@ function WorkoutContent() {
 
       setWarmupTemplate(wTpl)
       setCooldownTemplate(cTpl)
+
+      // Pre-check bodyweight for the new session's date
+      await checkBodyweightForDate(date)
 
       // Check initial phase (Warm-Up -> Main -> Cooldown)
       if (wTpl && wTpl.items && wTpl.items.length > 0) {
@@ -529,13 +567,38 @@ function WorkoutContent() {
 
       const newSet = await workoutApi.logSet(activeSession.id, payload)
       setSessionSets(prev => [...prev, newSet])
-      
+
       setNotes("")
       setIsWarmup(false)
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Failed to log workout set.")
+      // Detect the specific bodyweight-missing 400 and show the CTA instead of
+      // a raw error string, so the user has a clear recovery path.
+      const msg = getErrorMessage(err, "Failed to log workout set.")
+      if (msg.toLowerCase().includes("no bodyweight entry")) {
+        setBodyweightMissing(true)
+      } else {
+        setError(msg)
+      }
     } finally {
       setSubmitting(false)
+    }
+  }
+
+  // ── Log Today's Weight (bodyweight CTA handler) ───────────────────────────
+  const handleLogTodaysWeight = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (bwWeight === "" || logWeightLoading) return
+    setLogWeightLoading(true)
+    try {
+      await weightApi.logWeight(date, Number(bwWeight), bwNotes.trim() || undefined)
+      setBwWeight("")
+      setBwNotes("")
+      // Re-check: clears the blocker on success
+      await checkBodyweightForDate(date)
+    } catch (err: unknown) {
+      setError(getErrorMessage(err, "Failed to log weight."))
+    } finally {
+      setLogWeightLoading(false)
     }
   }
 
@@ -985,8 +1048,96 @@ function WorkoutContent() {
                     </Card>
                   )}
 
+                  {/* ─────────────────────────────────────────────────────────
+                      BODYWEIGHT RECOMMENDATION — soft nudge for accuracy
+                      Only rendered when the exercise is bodyweight type
+                      and no weight entry exists for today's date.
+                      The set can still be logged without it (backend uses
+                      a fallback), but the snapshot accuracy improves if
+                      the user logs their actual weight first.
+                     ───────────────────────────────────────────────────────── */}
+                  {bodyweightMissing &&
+                    (exType === "bodyweight" || exType === "bodyweight_weighted") && (
+                      <Card className="bg-orange-950/40 border-orange-800/70 shadow-lg">
+                        <CardContent className="p-5 space-y-4">
+                          {/* Header */}
+                          <div className="flex items-start gap-3">
+                            <div className="p-2 rounded-lg bg-orange-900/60 shrink-0">
+                              <Scale className="h-5 w-5 text-orange-400" />
+                            </div>
+                            <div>
+                              <div className="text-sm font-bold text-orange-300">
+                                Bodyweight Required
+                              </div>
+                              <div className="text-xs text-orange-400/80 mt-0.5">
+                                No bodyweight entry exists for today ({date}). Log your current weight before recording bodyweight exercises like{" "}
+                                <span className="font-semibold text-orange-300">
+                                  {currentExercise?.name}
+                                </span>.
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* Inline weight-entry form */}
+                          <form
+                            onSubmit={handleLogTodaysWeight}
+                            className="space-y-3"
+                          >
+                            <div className="grid grid-cols-2 gap-3">
+                              <div>
+                                <label className="text-[11px] text-orange-300/80 block mb-1 font-medium">
+                                  Body Weight (kg)
+                                </label>
+                                <Input
+                                  id="bw-weight-input"
+                                  type="number"
+                                  step="0.1"
+                                  min="20"
+                                  max="500"
+                                  placeholder="e.g. 75.0"
+                                  value={bwWeight}
+                                  onChange={(e) =>
+                                    setBwWeight(
+                                      e.target.value === "" ? "" : Number(e.target.value)
+                                    )
+                                  }
+                                  required
+                                  className="h-9 text-sm bg-orange-950/60 border-orange-800/60 focus:border-orange-500 text-white placeholder:text-orange-900"
+                                />
+                              </div>
+                              <div>
+                                <label className="text-[11px] text-orange-300/80 block mb-1 font-medium">
+                                  Notes (optional)
+                                </label>
+                                <Input
+                                  id="bw-notes-input"
+                                  placeholder="e.g. morning, post-run"
+                                  value={bwNotes}
+                                  onChange={(e) => setBwNotes(e.target.value)}
+                                  className="h-9 text-sm bg-orange-950/60 border-orange-800/60 focus:border-orange-500 text-white placeholder:text-orange-900"
+                                />
+                              </div>
+                            </div>
+
+                            <Button
+                              type="submit"
+                              disabled={bwWeight === "" || logWeightLoading}
+                              className="w-full bg-orange-600 hover:bg-orange-500 text-white font-bold h-10 disabled:opacity-50"
+                            >
+                              <Scale className="h-4 w-4 mr-2" />
+                              {logWeightLoading
+                                ? "Saving weight…"
+                                : "Log Today's Weight"}
+                            </Button>
+                          </form>
+                        </CardContent>
+                      </Card>
+                    )}
+
+
                   {/* LOG SET FORM */}
                   {currentExercise && (
+
                     <Card className="bg-neutral-900 border-neutral-800">
                       <CardHeader className="pb-2">
                         <CardTitle className="text-sm font-semibold flex items-center justify-between">
